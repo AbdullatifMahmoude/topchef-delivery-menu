@@ -9,7 +9,7 @@ from uuid import UUID
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
@@ -28,6 +28,7 @@ from .store import connection, database_path, initialize, password_matches, toke
 bearer = HTTPBearer(auto_error=False)
 SESSION_SECONDS = 8 * 60 * 60
 PROFILE_FIELDS = "id, username, name, branch, vehicle, availability"
+ROBOTS_HEADER = {"X-Robots-Tag": "noindex, nofollow, noarchive"}
 
 
 class Login(BaseModel):
@@ -114,6 +115,16 @@ def create_app(path: Path | None = None, *, restaurant_base: str | None = None, 
                 upstream.client.close()
 
     app = FastAPI(title="Top Chef Delivery API", version="0.1.0", lifespan=lifespan)
+
+    @app.middleware("http")
+    async def prevent_indexing(request, call_next):
+        response = await call_next(request)
+        response.headers.update(ROBOTS_HEADER)
+        return response
+
+    @app.exception_handler(Exception)
+    async def server_error(_request, _error):
+        return PlainTextResponse("Internal Server Error", status_code=500, headers=ROBOTS_HEADER)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_, error):

@@ -221,7 +221,12 @@ function navigateTo(viewId) {
 
   const header = document.querySelector('.app-header');
   const bottomNav = document.querySelector('.bottom-nav-wrapper');
+  const screenContent = document.querySelector('.screen-content');
   const isAuthView = ['auth', 'register', 'otp', 'pending'].includes(viewId);
+
+  if (screenContent) {
+    screenContent.classList.toggle('is-auth-screen', isAuthView);
+  }
 
   if (header && bottomNav) {
     header.style.display = isAuthView ? 'none' : 'flex';

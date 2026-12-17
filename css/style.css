@@ -254,6 +254,19 @@ html, body {
   -webkit-overflow-scrolling: touch;
 }
 
+.screen-content.is-auth-screen {
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+}
+
+#view-auth.active {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .screen-content::-webkit-scrollbar {
   width: 4px;
 }
@@ -1889,9 +1902,9 @@ html, body {
 }
 
 .auth-screen-centered {
-  min-height: calc(100vh - 110px);
+  width: 100%;
   justify-content: center;
-  padding: 28px 6px 24px;
+  padding: 8px 4px;
 }
 
 .auth-logo-ring {
@@ -2623,35 +2636,115 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
-.splash-bar-track {
+.splash-moto-stage {
   position: relative;
-  width: 140px;
-  height: 4px;
-  background-color: var(--splash-loader-track);
-  border-radius: 99px;
+  width: 220px;
+  height: 62px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
 }
 
-.splash-bar-glider {
+.splash-moto-svg {
+  width: 96px;
+  height: 56px;
+  position: relative;
+  z-index: 2;
+  margin-bottom: 4px;
+  animation: motoCruise 1.75s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+.moto-body {
+  animation: motoBounce 0.28s ease-in-out infinite alternate;
+}
+
+.moto-wheel {
+  animation: wheelSpin 0.42s linear infinite;
+}
+
+.moto-speed-line {
+  animation: speedDash 0.55s ease-in-out infinite;
+}
+
+.moto-speed-line.line-2 {
+  animation-delay: 0.16s;
+}
+
+.moto-speed-line.line-3 {
+  animation-delay: 0.32s;
+}
+
+.splash-road-surface {
   position: absolute;
-  top: 0;
+  bottom: 4px;
   left: 0;
-  width: 44%;
-  height: 100%;
-  background: linear-gradient(90deg, var(--primary), #ff4d4f);
+  width: 200%;
+  height: 3px;
   border-radius: 99px;
-  animation: splashGlide 1.15s cubic-bezier(0.65, 0.815, 0.735, 0.395) infinite;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--primary) 0 14px,
+    transparent 14px 26px
+  );
+  opacity: 0.35;
+  animation: roadScroll 0.5s linear infinite;
 }
 
-@keyframes splashGlide {
+@keyframes motoCruise {
   0% {
-    transform: translateX(-110%);
+    transform: translateX(48px);
+    opacity: 0.2;
+  }
+  20% {
+    opacity: 1;
   }
   100% {
-    transform: translateX(250%);
+    transform: translateX(-44px);
+    opacity: 1;
+  }
+}
+
+@keyframes motoBounce {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes wheelSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes speedDash {
+  0%, 100% {
+    opacity: 0.25;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 0.95;
+    transform: translateX(5px);
+  }
+}
+
+@keyframes roadScroll {
+  from {
+    transform: translateX(-26px);
+  }
+  to {
+    transform: translateX(0);
   }
 }
 
