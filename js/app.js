@@ -1,13 +1,20 @@
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { connectCaptainApp } from './connected.js';
+
+const connected = import.meta.env.VITE_DELIVERY_DEMO === 'true' ? null :
+  connectCaptainApp({ navigate: navigateTo, notify: showToast });
+
 /**
- * TOP CHEF CAPTAIN DELIVERY - COMPREHENSIVE APP LOGIC & STATE
- * Integrated with Top Chef backend specifications & financial custody
+ * TOP CHEF CAPTAIN DELIVERY - STATE-DRIVEN APP LOGIC
+ * Front-end flow ready for backend integration
  */
 
 // Global Application State
 const state = {
-  // Authentication & Captain Info (matches users model: UserRole.DELIVERY)
   auth: {
     isAuthenticated: true,
+    accountStatus: 'active', // 'active' | 'pending' | 'rejected'
     user: {
       id: 12,
       username: 'ahmed_captain',
@@ -16,31 +23,37 @@ const state = {
       role: 'delivery',
       vehicle: 'دراجة نارية • سكوتر'
     },
+    pendingRegistration: null,
     token: 'jwt_mock_token_topchef_2026'
   },
-  
-  // Shift & Captain Status
+
   captain: {
     status: 'online', // 'online' | 'break' | 'offline'
     branchName: 'فرع الزقازيق الرئيسي',
-    shiftStartedAt: '١٢:٣٠ ظهراً',
-    ordersCompleted: 8
+    branchCoords: [30.5877, 31.5020],
+    currentCoords: [30.5870, 31.4930],
+    shiftStartedAt: '١٢:٣٠ ظهراً'
   },
 
-  // Finances & Custody Management (مستحقات المطعم وأتعاب الكابتن والتوريد)
   finances: {
-    cashInHand: 1450,       // Total physical cash currently in rider's pocket
-    restaurantDue: 1210,    // Food value owed to the restaurant (order_value)
-    riderFeesEarned: 240,   // Accumulated delivery fees earned by the rider (8 orders x 30 EGP)
-    digitalAmount: 285,     // Amount paid directly via Instapay / Wallet to restaurant
+    cashInHand: 1450,
+    restaurantDue: 1210,
+    riderFeesEarned: 240,
+    digitalAmount: 285,
+    nextTripSeq: 3,
+    unpaidTrips: [
+      { id: 'trip-1', label: 'الرحلة الأولى', remainingDue: 720 },
+      { id: 'trip-2', label: 'الرحلة الثانية', remainingDue: 490 }
+    ],
     settlementsHistory: [
       {
         id: 'SET-901',
         amount: 800,
         remainingInHand: 1450,
-        receiver: 'أ. محمود عزت • كاشير الخزينة',
+        receiver: 'كاشير الفرع',
+        status: 'confirmed', // 'pending' | 'confirmed' | 'rejected'
         time: 'منذ ساعتين',
-        notes: 'توريد دفعة أولى - تم ترك 250 ج.م فكة'
+        notes: ''
       }
     ]
   },
@@ -48,40 +61,85 @@ const state = {
   currentView: 'home',
   isLoading: false,
 
-  // Active Order (matches orders model & state_machine)
-  currentOrder: {
-    id: '1428',
-    customerName: 'م. كريم عبد العزيز',
-    customerPhone: '01012345678',
-    customerAddress: 'حي الجامعة، بجوار مسجد القدس — عمارة السعادة، الدور الرابع • شقة ٨',
-    notes: 'رن الجرس، عدم ترك الطلب بالخارج مطلقا',
-    orderStatus: 'out_for_delivery', // 'out_for_delivery' | 'delivered'
-    paymentMethod: 'cash',           // 'cash' | 'instapay' | 'wallet'
-    subtotal: 320,
-    deliveryFee: 30,                 // Rider's fee
-    totalAmount: 350,                // Gross amount
-    items: [
-      { name: 'نصف فرخة مشوية على الفحم', qty: 1, price: 180 },
-      { name: 'شيش طاووق على الفحم بصوص خاص', qty: 1, price: 120 },
-      { name: '٢ كانز بيبسي + ثومية إضافية', qty: 1, price: 50 }
-    ]
-  },
-
-  // Route Stops
-  stops: [
-    { id: 1, title: 'مطبخ توب شيف الزقازيق', desc: 'تم استلام وتجهيز الوجبات الساخنة', status: 'completed' },
-    { id: 2, title: 'حي الجامعة — م. كريم عبد العزيز', desc: 'المحطة الحالية • مطلوب ٣٥٠ ج.م نقداً', status: 'active' },
-    { id: 3, title: 'شارع المحافظة — أ. سارة محمود', desc: 'المحطة القادمة • مدفوع إلكترونياً عبر إنستاباي', status: 'pending' }
+  // Active route orders (order 1428 is cash, order 1429 is instapay)
+  orders: [
+    {
+      id: '1428',
+      stopNumber: 2,
+      totalStops: 3,
+      etaText: '١٤ دقيقة',
+      distanceOnly: '٨٥٠ متر',
+      distanceText: '٨٥٠ متر • ١٤ دقيقة',
+      coords: [30.5865, 31.4839],
+      areaTitle: 'حي الجامعة — عمارة السعادة',
+      areaSubtitle: 'حي الجامعة، بجوار مسجد القدس',
+      addressDetails: 'الدور الرابع • شقة ٨',
+      customerName: 'م. كريم عبد العزيز',
+      customerPhone: '01012345678',
+      notes: 'رن الجرس، عدم ترك الطلب بالخارج مطلقا',
+      status: 'active', // 'active' | 'pending' | 'completed' | 'failed'
+      paymentMethod: 'cash', // 'cash' | 'instapay' | 'wallet'
+      deliveryFee: 30,
+      items: [
+        { name: 'نصف فرخة مشوية على الفحم', qty: 1, price: 150 },
+        { name: 'شيش طاووق على الفحم بصوص خاص', qty: 1, price: 120 },
+        { name: 'كانز بيبسي + ثومية إضافية', qty: 2, price: 25 }
+      ]
+    },
+    {
+      id: '1429',
+      stopNumber: 3,
+      totalStops: 3,
+      etaText: '١٠ دقائق',
+      distanceOnly: '١.٢ كم',
+      distanceText: '١.٢ كم • ١٠ دقائق',
+      coords: [30.5812, 31.4968],
+      areaTitle: 'شارع المحافظة — برج النيل',
+      areaSubtitle: 'شارع المحافظة، أمام مبنى المحافظة',
+      addressDetails: 'الدور الثاني • شقة ٤',
+      customerName: 'أ. سارة محمود',
+      customerPhone: '01098765432',
+      notes: 'الرجاء الاتصال عند الوصول للبوابة الرئيسية',
+      status: 'pending',
+      paymentMethod: 'instapay',
+      deliveryFee: 30,
+      items: [
+        { name: 'كفتة مشوية على الفحم (نصف كيلو)', qty: 1, price: 210 },
+        { name: 'سلطة طحينة + عيش بلدي ساخن', qty: 2, price: 25 }
+      ]
+    }
   ],
 
-  // Completed Orders History
   history: [
-    { id: '1427', customer: 'د. طارق الحفناوي', location: 'المشاية السفلية', time: 'منذ ٢٥ دقيقة', amount: 420, method: 'نقدي', fee: 30 },
-    { id: '1426', customer: 'أ. محمود عزت', location: 'شارع جيهان', time: 'منذ ٤٥ دقيقة', amount: 285, method: 'إنستا باي', fee: 30 },
-    { id: '1425', customer: 'م. شادي سمير', location: 'حي الجامعة', time: 'منذ ١ ساعة', amount: 510, method: 'نقدي', fee: 30 },
-    { id: '1424', customer: 'أ. فاطمة رضوان', location: 'شارع قناة السويس', time: 'منذ ساعتين', amount: 340, method: 'نقدي', fee: 30 }
+    { id: '1427', customer: 'د. طارق الحفناوي', location: 'المشاية السفلية', time: 'منذ ٢٥ دقيقة', amount: 420, method: 'نقدي', status: 'delivered', fee: 30 },
+    { id: '1426', customer: 'أ. محمود عزت', location: 'شارع جيهان', time: 'منذ ٤٥ دقيقة', amount: 285, method: 'إنستا باي', status: 'delivered', fee: 30 },
+    { id: '1425', customer: 'م. شادي سمير', location: 'حي الجامعة', time: 'منذ ١ ساعة', amount: 510, method: 'نقدي', status: 'delivered', fee: 30 },
+    { id: '1424', customer: 'أ. فاطمة رضوان', location: 'شارع قناة السويس', time: 'منذ ساعتين', amount: 340, method: 'نقدي', status: 'delivered', fee: 30 }
   ]
 };
+
+// ==========================================================================
+// Helpers
+// ==========================================================================
+function getCurrentOrder() {
+  return state.orders.find(o => o.status === 'active') || null;
+}
+
+function calcOrderTotals(order) {
+  const subtotal = order.items.reduce((sum, item) => sum + item.qty * item.price, 0);
+  const totalAmount = subtotal + order.deliveryFee;
+  return { subtotal, totalAmount };
+}
+
+function getPaymentLabel(method) {
+  if (method === 'instapay') return 'إنستاباي';
+  if (method === 'wallet') return 'محفظة إلكترونية';
+  return 'نقدي';
+}
+
+function formatNum(num) {
+  return Number(num || 0).toLocaleString('ar-EG');
+}
 
 // Subtle Web Audio Haptic & Chimes
 function playChime(type = 'success') {
@@ -126,7 +184,6 @@ function showToast(message, type = 'normal', duration = 3000) {
   const toast = document.getElementById('appToast');
   const toastMsg = document.getElementById('toastMessage');
   const toastIcon = document.getElementById('toastIcon');
-
   if (!toast) return;
 
   toast.className = 'toast-alert show';
@@ -143,6 +200,7 @@ function showToast(message, type = 'normal', duration = 3000) {
 
 // Screen Router & Navigation
 function navigateTo(viewId) {
+  if (connected) viewId = connected.nextView(viewId);
   playChime('click');
   state.currentView = viewId;
 
@@ -157,24 +215,26 @@ function navigateTo(viewId) {
     if (scrollContainer) scrollContainer.scrollTop = 0;
   }
 
-  // Update Bottom Nav
   document.querySelectorAll('.nav-item').forEach(item => {
-    if (item.dataset.view === viewId) {
-      item.classList.add('active');
-    } else {
-      item.classList.remove('active');
-    }
+    item.classList.toggle('active', item.dataset.view === viewId);
   });
 
-  // Toggle Header and Bottom Nav visibility on Auth views
   const header = document.querySelector('.app-header');
   const bottomNav = document.querySelector('.bottom-nav-wrapper');
-  const isAuthView = ['auth', 'register', 'otp'].includes(viewId);
+  const isAuthView = ['auth', 'register', 'otp', 'pending'].includes(viewId);
 
   if (header && bottomNav) {
     header.style.display = isAuthView ? 'none' : 'flex';
     bottomNav.style.display = isAuthView ? 'none' : 'flex';
   }
+
+  if (viewId === 'trip') {
+    setTimeout(() => {
+      initOrUpdateMap();
+      if (deliveryMapInstance) deliveryMapInstance.invalidateSize();
+    }, 60);
+  }
+  connected?.onView(viewId);
 }
 
 // Loading Skeletons Simulation
@@ -209,23 +269,12 @@ function applyTheme(theme) {
     document.documentElement.removeAttribute('data-theme');
   }
 
-  // Update header toggle icon
   const icon = document.getElementById('themeToggleIcon');
   if (icon) {
     icon.textContent = effectiveTheme === 'dark' ? 'light_mode' : 'dark_mode';
   }
 
-  // Update profile label & pill buttons
-  const label = document.getElementById('currentThemeLabel');
-  if (label) {
-    label.textContent = theme === 'auto' 
-      ? (effectiveTheme === 'dark' ? 'تلقائي • داكن' : 'تلقائي • فاتح') 
-      : (theme === 'dark' ? 'ليلي' : 'فاتح');
-  }
-
-  document.querySelectorAll('.theme-pill-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.id === `pillTheme${theme.charAt(0).toUpperCase() + theme.slice(1)}`);
-  });
+  updateMapTileTheme(effectiveTheme);
 }
 
 function setAppTheme(theme) {
@@ -238,60 +287,39 @@ function setAppTheme(theme) {
 function toggleTheme() {
   const current = localStorage.getItem('topchef_theme') || 'light';
   const effective = current === 'auto' ? getSystemTheme() : current;
-  const next = effective === 'dark' ? 'light' : 'dark';
-  setAppTheme(next);
+  setAppTheme(effective === 'dark' ? 'light' : 'dark');
 }
 
 function initTheme() {
   const saved = localStorage.getItem('topchef_theme') || 'light';
   applyTheme(saved);
-
-  if (window.matchMedia) {
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-      const current = localStorage.getItem('topchef_theme') || 'light';
-      if (current === 'auto') {
-        applyTheme('auto');
-      }
-    });
-  }
 }
 
-// Minimalist Clean Splash / Launch Screen (Snappy & Adapts to Theme)
+// Minimalist Clean Splash / Launch Screen
 function triggerAppSplash(onComplete) {
   const splash = document.getElementById('appSplashScreen');
-  const bar = document.getElementById('splashProgressBar');
   const status = document.getElementById('splashStatusText');
   if (!splash) return;
 
-  // Make sure current theme is applied so splash background matches
   const savedTheme = localStorage.getItem('topchef_theme') || 'light';
   applyTheme(savedTheme);
 
-  // Reset to visible
   splash.classList.remove('fade-out');
-  if (bar) bar.style.width = '0%';
   if (status) status.textContent = 'جاري الاتصال بالنظام...';
 
-  // Fast, natural progression (total duration ~1.1s)
   setTimeout(() => {
-    if (bar) bar.style.width = '45%';
-    if (status) status.textContent = 'مزامنة الوردية والطلبات النشطة...';
-  }, 250);
-
-  setTimeout(() => {
-    if (bar) bar.style.width = '100%';
     if (status) status.textContent = 'جاهز للوردية';
-  }, 650);
+  }, 900);
 
-  // Snappy smooth cross-fade out
   setTimeout(() => {
     splash.classList.add('fade-out');
     if (typeof onComplete === 'function') onComplete();
-  }, 1100);
+  }, 1750);
 }
 
 // Toggle Online / Break Status
 function toggleBreak() {
+  if (connected) return connected.toggleAvailability();
   playChime('click');
   const btn = document.getElementById('breakToggleBtn');
   const statusLabel = document.getElementById('captainStatusLabel');
@@ -319,83 +347,688 @@ function toggleBreak() {
   }
 }
 
-// Complete Delivery Order
+// ==========================================================================
+// Dynamic Renderers (Home, Trip, Order Details)
+// ==========================================================================
+function renderHomeOrderCard() {
+  const container = document.getElementById('homeOrderCard');
+  if (!container) return;
+
+  const order = getCurrentOrder();
+  if (!order) {
+    container.innerHTML = `
+      <div class="empty-state-box">
+        <div class="empty-state-icon">
+          <span class="material-symbols-outlined text-[30px]">two_wheeler</span>
+        </div>
+        <div class="empty-state-title">مفيش طلبات دلوقتي</div>
+        <div class="empty-state-desc">أنت متصل وجاهز لاستقبال أول طلب جديد من الفرع</div>
+      </div>
+    `;
+    return;
+  }
+
+  const { totalAmount } = calcOrderTotals(order);
+  const isCash = order.paymentMethod === 'cash';
+
+  const paymentStrip = isCash
+    ? `
+      <div class="cash-strip">
+        <div class="cash-strip-label">
+          <span class="material-symbols-outlined text-[20px]" style="color: var(--price-gold);">payments</span>
+          <span>المطلوب كاش عند التسليم</span>
+        </div>
+        <div class="cash-strip-amount">
+          <span class="cash-strip-val">${formatNum(totalAmount)}</span>
+          <span class="cash-strip-currency">ج.م</span>
+        </div>
+      </div>`
+    : `
+      <div class="digital-paid-strip">
+        <span class="material-symbols-outlined text-[20px]">verified</span>
+        <span>الفلوس اتحولت • ${getPaymentLabel(order.paymentMethod)} — متحصّلش أي مبلغ</span>
+      </div>`;
+
+  container.innerHTML = `
+    <div class="delivery-hero-card">
+      <div class="card-top-bar">
+        <div class="stop-pill">
+          <span class="dot"></span>
+          <span>المحطة ${formatNum(order.stopNumber)} من ${formatNum(order.totalStops)}</span>
+        </div>
+        <div class="distance-tag">
+          <span class="material-symbols-outlined text-[16px]">near_me</span>
+          <span>${order.distanceText}</span>
+        </div>
+      </div>
+
+      <div class="destination-info">
+        <span class="dest-subtitle">طلب ${order.id}</span>
+        <h1 class="dest-title">${order.areaTitle}</h1>
+      </div>
+
+      <div class="customer-strip">
+        <div class="customer-details">
+          <div class="customer-avatar">
+            <span class="material-symbols-outlined text-[20px]">person</span>
+          </div>
+          <div class="customer-name">${order.customerName}</div>
+        </div>
+
+        <a href="tel:${order.customerPhone}" class="call-btn">
+          <span class="material-symbols-outlined text-[16px]">call</span>
+          <span>اتصال</span>
+        </a>
+      </div>
+
+      ${paymentStrip}
+
+      <div class="btn-center-wrapper">
+        <button class="btn-primary" onclick="navigateTo('trip')">
+          <span class="material-symbols-outlined">navigation</span>
+          <span>فتح الملاحة والمسار</span>
+        </button>
+      </div>
+
+      <div style="text-align: center; margin-top: 8px;">
+        <button class="card-link-btn" onclick="navigateTo('details')">
+          <span class="material-symbols-outlined text-[16px]">receipt_long</span>
+          <span>عرض أصناف الطلب وتأكيد التسليم</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderTripStops() {
+  const stopTag = document.getElementById('tripStopTag');
+  const stopsList = document.getElementById('tripStopsList');
+  const noteBox = document.getElementById('tripNoteBox');
+  const arrivedWrap = document.getElementById('arrivedBtnWrapper');
+
+  const current = getCurrentOrder();
+  if (stopTag) {
+    stopTag.textContent = current
+      ? `المحطة ${formatNum(current.stopNumber)} من ${formatNum(current.totalStops)}`
+      : 'لا توجد محطات نشطة';
+  }
+
+  if (stopsList) {
+    const branchRow = `
+      <div class="stop-row done">
+        <div class="stop-circle">✓</div>
+        <div class="stop-info">
+          <div class="stop-title">${state.captain.branchName}</div>
+          <div class="stop-sub">تم الاستلام</div>
+        </div>
+      </div>`;
+
+    const orderRows = state.orders.map(order => {
+      const { totalAmount } = calcOrderTotals(order);
+      const isDone = order.status === 'completed' || order.status === 'failed';
+      const rowClass = isDone ? 'done' : (order.status === 'active' ? 'active' : 'next');
+      const circleText = order.status === 'completed' ? '✓' : (order.status === 'failed' ? '✕' : formatNum(order.stopNumber));
+      const payDesc = order.paymentMethod === 'cash'
+        ? `${formatNum(totalAmount)} ج.م نقداً`
+        : `مدفوع ${getPaymentLabel(order.paymentMethod)}`;
+      const statusText = order.status === 'completed'
+        ? 'تم التسليم'
+        : (order.status === 'failed' ? 'لم يُسلَّم' : payDesc);
+
+      return `
+        <div class="stop-row ${rowClass}">
+          <div class="stop-circle">${circleText}</div>
+          <div class="stop-info">
+            <div class="stop-title">${order.areaTitle} — ${order.customerName}</div>
+            <div class="stop-sub">${statusText}</div>
+          </div>
+        </div>`;
+    }).join('');
+
+    stopsList.innerHTML = branchRow + orderRows;
+  }
+
+  if (noteBox) {
+    noteBox.innerHTML = current && current.notes
+      ? `<div class="note-box" style="margin-bottom: 16px;">
+           <span class="material-symbols-outlined text-[18px]">info</span>
+           <span>${current.notes}</span>
+         </div>`
+      : '';
+  }
+
+  if (arrivedWrap) {
+    arrivedWrap.style.display = current ? 'flex' : 'none';
+  }
+
+  initOrUpdateMap();
+}
+
+// ==========================================================================
+// Real Minimal Delivery Map (Leaflet + CartoDB Voyager / Dark Matter)
+// ==========================================================================
+let deliveryMapInstance = null;
+let deliveryTileLayer = null;
+let deliveryRouteLayerGroup = null;
+
+function getTileUrlForTheme(theme) {
+  return theme === 'dark'
+    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+}
+
+function updateMapTileTheme(effectiveTheme) {
+  if (!deliveryMapInstance || !deliveryTileLayer) return;
+  deliveryTileLayer.setUrl(getTileUrlForTheme(effectiveTheme));
+}
+
+function initOrUpdateMap() {
+  const mapEl = document.getElementById('deliveryMap');
+  if (!mapEl) return;
+
+  const order = getCurrentOrder();
+  const branchCoords = state.captain.branchCoords;
+  const captainCoords = state.captain.currentCoords;
+  const destCoords = order && order.coords ? order.coords : branchCoords;
+
+  // Update floating ETA & Google Maps link
+  const etaMain = document.getElementById('mapEtaMain');
+  const etaSub = document.getElementById('mapEtaSub');
+  const gmapsLink = document.getElementById('openGoogleMapsLink');
+
+  if (order) {
+    if (etaMain) etaMain.textContent = order.etaText || '١٠ دقائق';
+    if (etaSub) etaSub.textContent = `${order.distanceOnly || ''} • ${order.areaTitle.split('—')[0].trim()}`;
+    if (gmapsLink) {
+      gmapsLink.href = `https://www.google.com/maps/dir/?api=1&destination=${destCoords[0]},${destCoords[1]}`;
+      gmapsLink.style.display = 'inline-flex';
+    }
+  } else {
+    if (etaMain) etaMain.textContent = 'لا توجد رحلة نشطة';
+    if (etaSub) etaSub.textContent = state.captain.branchName;
+    if (gmapsLink) gmapsLink.style.display = 'none';
+  }
+
+  if (!deliveryMapInstance) {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    deliveryMapInstance = L.map(mapEl, {
+      zoomControl: false,
+      attributionControl: false
+    }).setView(captainCoords, 15);
+
+    deliveryTileLayer = L.tileLayer(getTileUrlForTheme(isDark ? 'dark' : 'light'), {
+      maxZoom: 19,
+      subdomains: 'abcd'
+    }).addTo(deliveryMapInstance);
+
+    deliveryRouteLayerGroup = L.layerGroup().addTo(deliveryMapInstance);
+  }
+
+  deliveryRouteLayerGroup.clearLayers();
+
+  const branchIcon = L.divIcon({
+    className: 'map-pin-wrapper',
+    html: '<div class="map-pin-branch"><span class="material-symbols-outlined">storefront</span></div>',
+    iconSize: [28, 28],
+    iconAnchor: [14, 14]
+  });
+
+  const captainIcon = L.divIcon({
+    className: 'map-pin-wrapper',
+    html: '<div class="map-pin-captain"><span class="material-symbols-outlined">two_wheeler</span></div>',
+    iconSize: [34, 34],
+    iconAnchor: [17, 17]
+  });
+
+  const customerIcon = L.divIcon({
+    className: 'map-pin-wrapper',
+    html: '<div class="map-pin-customer"><span class="material-symbols-outlined">location_on</span></div>',
+    iconSize: [32, 32],
+    iconAnchor: [16, 28]
+  });
+
+  L.marker(branchCoords, { icon: branchIcon }).addTo(deliveryRouteLayerGroup);
+  L.marker(captainCoords, { icon: captainIcon }).addTo(deliveryRouteLayerGroup);
+
+  if (order) {
+    L.marker(destCoords, { icon: customerIcon }).addTo(deliveryRouteLayerGroup);
+
+    // Completed leg (subtle) + active leg (crisp brand line)
+    L.polyline([branchCoords, captainCoords], {
+      color: '#78716c',
+      weight: 4,
+      opacity: 0.65,
+      dashArray: '6, 6'
+    }).addTo(deliveryRouteLayerGroup);
+
+    L.polyline([captainCoords, destCoords], {
+      color: '#d62327',
+      weight: 5,
+      opacity: 0.95,
+      lineCap: 'round'
+    }).addTo(deliveryRouteLayerGroup);
+
+    recenterDeliveryMap();
+  } else {
+    deliveryMapInstance.setView(branchCoords, 15);
+  }
+}
+
+function recenterDeliveryMap() {
+  if (!deliveryMapInstance) return;
+  const order = getCurrentOrder();
+  if (order && order.coords) {
+    const bounds = L.latLngBounds([state.captain.branchCoords, state.captain.currentCoords, order.coords]);
+    deliveryMapInstance.fitBounds(bounds, { paddingTopLeft: [30, 30], paddingBottomRight: [30, 72] });
+  } else {
+    deliveryMapInstance.setView(state.captain.branchCoords, 15);
+  }
+}
+
+function renderOrderDetails() {
+  const container = document.getElementById('orderDetailsContainer');
+  const tag = document.getElementById('detailsOrderTag');
+  if (!container) return;
+
+  const order = getCurrentOrder();
+  if (!order) {
+    if (tag) tag.textContent = 'لا يوجد طلب';
+    container.innerHTML = `
+      <div class="empty-state-box">
+        <div class="empty-state-icon">
+          <span class="material-symbols-outlined text-[30px]">receipt_long</span>
+        </div>
+        <div class="empty-state-title">لا يوجد طلب نشط حالياً</div>
+        <div class="empty-state-desc">تم إنهاء جميع المحطات المسندة إليك</div>
+      </div>`;
+    return;
+  }
+
+  if (tag) tag.textContent = `طلب ${order.id}`;
+  const { subtotal, totalAmount } = calcOrderTotals(order);
+  const isCash = order.paymentMethod === 'cash';
+
+  const itemsHtml = order.items.map(item => `
+    <div class="item-line">
+      <div class="item-name-wrap">
+        <span class="item-qty-tag">${formatNum(item.qty)}×</span>
+        <span>${item.name}</span>
+      </div>
+      <span class="item-cost">${formatNum(item.qty * item.price)} ج.م</span>
+    </div>
+  `).join('');
+
+  const paymentBadgeHtml = isCash
+    ? '<span class="payment-method-badge cash">نقدي عند الاستلام</span>'
+    : `<span class="payment-method-badge digital">مدفوع إلكترونياً • ${getPaymentLabel(order.paymentMethod)}</span>`;
+
+  const collectionBoxHtml = isCash
+    ? `
+      <div class="cash-collection-box">
+        <div class="cash-collection-top">
+          <span style="font-size: 13px; font-weight: 700; color: rgba(255,255,255,0.85);">المطلوب نقداً</span>
+          <div class="cash-collection-amount">
+            ${formatNum(totalAmount)} <span style="font-size: 14px; font-weight: 700; color: rgba(255,255,255,0.7);">ج.م</span>
+          </div>
+        </div>
+
+        <label class="cash-check-label" for="cashCheckbox">
+          <span style="font-size: 13px; font-weight: 700;">استلمت ${formatNum(totalAmount)} ج.م كاش</span>
+          <input type="checkbox" id="cashCheckbox" style="display: none;">
+          <div class="custom-checkbox">
+            <span class="material-symbols-outlined">check</span>
+          </div>
+        </label>
+      </div>`
+    : `
+      <div class="digital-paid-box">
+        <span class="material-symbols-outlined">verified</span>
+        <div>
+          <div style="font-size: 14px; font-weight: 800; color: var(--info);">الفلوس اتحولت • ${getPaymentLabel(order.paymentMethod)}</div>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">${formatNum(totalAmount)} ج.م — متحصّلش أي مبلغ</div>
+        </div>
+      </div>`;
+
+  container.innerHTML = `
+    <div class="details-customer-card">
+      <div class="customer-header-row">
+        <div class="customer-name" style="font-size: 15px;">${order.customerName}</div>
+        <a href="tel:${order.customerPhone}" class="call-btn">
+          <span class="material-symbols-outlined text-[16px]">call</span>
+          <span>اتصال</span>
+        </a>
+      </div>
+
+      <div class="address-row">
+        <span class="material-symbols-outlined text-[18px]" style="color: var(--primary); margin-top: 2px;">location_on</span>
+        <div style="font-weight: 700;">${order.areaSubtitle}</div>
+      </div>
+
+      ${order.notes ? `
+        <div class="note-box">
+          <span class="material-symbols-outlined text-[16px]">notifications_active</span>
+          <span>${order.notes}</span>
+        </div>` : ''}
+    </div>
+
+    <div class="items-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <span class="items-header" style="margin-bottom: 0;">أصناف الطلب</span>
+        ${paymentBadgeHtml}
+      </div>
+
+      ${itemsHtml}
+
+      <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border);">
+        <div style="display: flex; justify-content: space-between; font-size: 13px; color: var(--text-muted); margin-bottom: 6px;">
+          <span>قيمة طعام المطعم:</span>
+          <span style="font-weight: 700; color: var(--text-primary);">${formatNum(subtotal)} ج.م</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 13px; color: var(--text-muted); margin-bottom: 6px;">
+          <span>أتعاب التوصيل المستحقة:</span>
+          <span style="font-weight: 800; color: var(--success);">+${formatNum(order.deliveryFee)} ج.م</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 800; color: var(--text-primary); padding-top: 6px; border-top: 1px solid var(--surface-muted);">
+          <span>الإجمالي:</span>
+          <span>${formatNum(totalAmount)} ج.م</span>
+        </div>
+      </div>
+    </div>
+
+    ${collectionBoxHtml}
+
+    <div class="btn-center-wrapper" style="flex-direction: column; gap: 4px;">
+      <button class="btn-primary btn-success-action" id="completeDeliveryBtn" onclick="completeDelivery()" ${isCash ? 'disabled' : ''}>
+        <span class="material-symbols-outlined">task_alt</span>
+        <span>تأكيد التسليم وإنهاء المحطة</span>
+      </button>
+
+      <button class="btn-ghost-danger" onclick="openFailedDeliveryModal()">
+        <span>تعذّر التسليم</span>
+      </button>
+    </div>
+  `;
+
+  if (isCash) {
+    const cashCheck = document.getElementById('cashCheckbox');
+    const completeBtn = document.getElementById('completeDeliveryBtn');
+    if (cashCheck && completeBtn) {
+      cashCheck.addEventListener('change', () => {
+        playChime('click');
+        completeBtn.disabled = !cashCheck.checked;
+      });
+    }
+  }
+}
+
+// ==========================================================================
+// Delivery Completion & Failed Delivery
+// ==========================================================================
+function advanceToNextOrder() {
+  const nextOrder = state.orders.find(o => o.status === 'pending');
+  if (nextOrder) {
+    nextOrder.status = 'active';
+  }
+}
+
 function completeDelivery() {
+  const order = getCurrentOrder();
+  if (!order) return;
+
   const completeBtn = document.getElementById('completeDeliveryBtn');
   const cashCheckbox = document.getElementById('cashCheckbox');
 
-  if (state.currentOrder.paymentMethod === 'cash' && !cashCheckbox.checked) {
+  if (order.paymentMethod === 'cash' && (!cashCheckbox || !cashCheckbox.checked)) {
     showToast('يرجى تأكيد استلام المبلغ النقدي أولاً', 'error');
     playChime('click');
     return;
   }
 
-  completeBtn.disabled = true;
-  completeBtn.innerHTML = '<span class="material-symbols-outlined animate-spin">progress_activity</span> جاري الحفظ وتحديث السيستم...';
+  const { subtotal, totalAmount } = calcOrderTotals(order);
+
+  if (completeBtn) {
+    completeBtn.disabled = true;
+    completeBtn.innerHTML = '<span class="material-symbols-outlined animate-spin">progress_activity</span> جاري الحفظ وتحديث السيستم...';
+  }
 
   setTimeout(() => {
     playChime('success');
-    state.captain.ordersCompleted += 1;
 
-    // Financial updates matching backend logic
-    if (state.currentOrder.paymentMethod === 'cash') {
-      state.finances.cashInHand += state.currentOrder.totalAmount;
-      state.finances.restaurantDue += state.currentOrder.subtotal;
+    if (order.paymentMethod === 'cash') {
+      state.finances.cashInHand += totalAmount;
+      state.finances.restaurantDue += subtotal;
+      const tripNum = state.finances.nextTripSeq++;
+      state.finances.unpaidTrips.push({
+        id: `trip-${order.id}`,
+        label: getTripOrdinalLabel(tripNum),
+        remainingDue: subtotal
+      });
     } else {
-      state.finances.digitalAmount += state.currentOrder.totalAmount;
+      state.finances.digitalAmount += totalAmount;
     }
-    state.finances.riderFeesEarned += state.currentOrder.deliveryFee;
+    state.finances.riderFeesEarned += order.deliveryFee;
 
-    state.currentOrder.orderStatus = 'delivered';
+    order.status = 'completed';
 
-    // Add to history
     state.history.unshift({
-      id: state.currentOrder.id,
-      customer: state.currentOrder.customerName,
-      location: 'حي الجامعة',
+      id: order.id,
+      customer: order.customerName,
+      location: order.areaTitle.split('—')[0].trim(),
       time: 'الآن',
-      amount: state.currentOrder.totalAmount,
-      method: state.currentOrder.paymentMethod === 'cash' ? 'نقدي' : 'إلكتروني',
-      fee: state.currentOrder.deliveryFee
+      amount: totalAmount,
+      method: getPaymentLabel(order.paymentMethod),
+      status: 'delivered',
+      fee: order.deliveryFee
     });
 
-    // Advance stops
-    state.stops[1].status = 'completed';
-    state.stops[2].status = 'active';
-
+    advanceToNextOrder();
     updateUI();
 
-    completeBtn.innerHTML = '<span class="material-symbols-outlined">check_circle</span> تم التسليم بنجاح';
-    completeBtn.style.backgroundColor = 'var(--success)';
+    showToast(`تم تسليم طلب ${order.id} وإضافته لسجل الحسابات بنجاح`, 'success');
+    navigateTo('home');
+  }, 650);
+}
 
-    showToast(`تم تسليم طلب ${state.currentOrder.id} وإضافته لسجل الحسابات بنجاح`, 'success');
+function openFailedDeliveryModal() {
+  playChime('click');
+  const modal = document.getElementById('failedDeliveryModal');
+  const notes = document.getElementById('failedDeliveryNotes');
+  const noteGroup = document.getElementById('failedReasonNoteGroup');
+  const chips = document.querySelectorAll('#failedReasonsGrid .quick-chip');
+  chips.forEach((c, idx) => c.classList.toggle('active', idx === 0));
+  if (notes) notes.value = '';
+  if (noteGroup) noteGroup.style.display = 'none';
+  if (modal) modal.classList.add('show');
+}
 
-    setTimeout(() => {
-      navigateTo('home');
-      completeBtn.disabled = false;
-      completeBtn.style.backgroundColor = '';
-      completeBtn.innerHTML = '<span class="material-symbols-outlined">task_alt</span> تأكيد التسليم وإنهاء المحطة';
-      cashCheckbox.checked = false;
-    }, 1100);
-  }, 800);
+function closeFailedDeliveryModal() {
+  playChime('click');
+  const modal = document.getElementById('failedDeliveryModal');
+  if (modal) modal.classList.remove('show');
+}
+
+function submitFailedDelivery() {
+  const order = getCurrentOrder();
+  if (!order) return;
+
+  const activeChip = document.querySelector('#failedReasonsGrid .quick-chip.active');
+  const notesInput = document.getElementById('failedDeliveryNotes');
+  const rawReason = activeChip ? activeChip.dataset.reason : 'العميل لا يرد على الهاتف';
+  const notesText = notesInput ? notesInput.value.trim() : '';
+
+  if (rawReason === 'other' && !notesText) {
+    showToast('يرجى كتابة سبب عدم التسليم في الملاحظة', 'error');
+    return;
+  }
+
+  const finalReason = rawReason === 'other'
+    ? notesText
+    : (notesText ? `${rawReason} (${notesText})` : rawReason);
+
+  const btn = document.getElementById('confirmFailedDeliveryBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="material-symbols-outlined animate-spin">progress_activity</span> جاري التسجيل...';
+  }
+
+  setTimeout(() => {
+    playChime('click');
+    const { totalAmount } = calcOrderTotals(order);
+
+    // No financial impact on cashInHand, restaurantDue, or riderFeesEarned
+    order.status = 'failed';
+
+    state.history.unshift({
+      id: order.id,
+      customer: order.customerName,
+      location: order.areaTitle.split('—')[0].trim(),
+      time: 'الآن',
+      amount: totalAmount,
+      method: 'لم يُسلَّم',
+      status: 'failed',
+      failReason: finalReason,
+      fee: 0
+    });
+
+    advanceToNextOrder();
+    updateUI();
+    closeFailedDeliveryModal();
+
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>تأكيد تعذّر التسليم</span>';
+    }
+
+    showToast(`تم تسجيل تعذّر تسليم طلب ${order.id} — يرجى إرجاع الطلب للفرع`, 'normal', 4000);
+    navigateTo('home');
+  }, 600);
 }
 
 // ==========================================================================
-// FINANCES & PARTIAL SETTLEMENT LOGIC (إدارة وتوريد العهدة النقدية)
+// FINANCES & PENDING APPROVAL SETTLEMENT LOGIC
 // ==========================================================================
+let selectedSettlementTripId = null;
+
+function getTripOrdinalLabel(num) {
+  const ordinals = [
+    '',
+    'الرحلة الأولى',
+    'الرحلة الثانية',
+    'الرحلة الثالثة',
+    'الرحلة الرابعة',
+    'الرحلة الخامسة',
+    'الرحلة السادسة',
+    'الرحلة السابعة',
+    'الرحلة الثامنة',
+    'الرحلة التاسعة',
+    'الرحلة العاشرة'
+  ];
+  return ordinals[num] || `الرحلة ${formatNum(num)}`;
+}
+
+function getPendingTripIds() {
+  return new Set(
+    state.finances.settlementsHistory
+      .filter(s => s.status === 'pending' && s.tripId)
+      .map(s => s.tripId)
+  );
+}
+
+function renderSettlementTripChips() {
+  const container = document.getElementById('settlementTripChips');
+  if (!container) return;
+
+  const activeTrips = state.finances.unpaidTrips.filter(t => t.remainingDue > 0);
+  if (activeTrips.length === 0) {
+    container.innerHTML = '';
+    container.style.display = 'none';
+    selectedSettlementTripId = null;
+    return;
+  }
+
+  container.style.display = 'grid';
+  const pendingIds = getPendingTripIds();
+
+  if (!selectedSettlementTripId || !activeTrips.some(t => t.id === selectedSettlementTripId)) {
+    const firstAvailable = activeTrips.find(t => !pendingIds.has(t.id)) || activeTrips[0];
+    selectedSettlementTripId = firstAvailable.id;
+  }
+
+  container.innerHTML = activeTrips.map(trip => {
+    const isPending = pendingIds.has(trip.id);
+    const isActive = !isPending && selectedSettlementTripId === trip.id;
+    return `
+      <button type="button"
+        class="quick-chip ${isActive ? 'active' : ''}"
+        ${isPending ? 'disabled style="opacity: 0.55; cursor: not-allowed;"' : ''}
+        onclick="selectSettlementTrip('${trip.id}')">
+        ${trip.label} • ${formatNum(trip.remainingDue)} ج.م${isPending ? ' ⏳' : ''}
+      </button>`;
+  }).join('');
+}
+
+function selectSettlementTrip(tripId) {
+  const trip = state.finances.unpaidTrips.find(t => t.id === tripId && t.remainingDue > 0);
+  if (!trip) return;
+  if (getPendingTripIds().has(tripId)) return;
+
+  playChime('click');
+  selectedSettlementTripId = tripId;
+
+  const input = document.getElementById('settlementAmountInput');
+  if (input) input.value = trip.remainingDue;
+
+  renderSettlementTripChips();
+}
+
+function deductFromUnpaidTrips(amount, targetTripId) {
+  let remainingToDeduct = amount;
+
+  if (targetTripId) {
+    const targetTrip = state.finances.unpaidTrips.find(t => t.id === targetTripId && t.remainingDue > 0);
+    if (targetTrip) {
+      const deducted = Math.min(targetTrip.remainingDue, remainingToDeduct);
+      targetTrip.remainingDue -= deducted;
+      remainingToDeduct -= deducted;
+    }
+  }
+
+  if (remainingToDeduct > 0) {
+    for (const trip of state.finances.unpaidTrips) {
+      if (remainingToDeduct <= 0) break;
+      if (trip.remainingDue > 0) {
+        const deducted = Math.min(trip.remainingDue, remainingToDeduct);
+        trip.remainingDue -= deducted;
+        remainingToDeduct -= deducted;
+      }
+    }
+  }
+
+  // Keep only trips that still have unpaid dues
+  state.finances.unpaidTrips = state.finances.unpaidTrips.filter(t => t.remainingDue > 0);
+}
+
 function openSettlementModal() {
   playChime('click');
   const modal = document.getElementById('settlementModal');
   const input = document.getElementById('settlementAmountInput');
   const maxLabel = document.getElementById('maxRestaurantDueLabel');
 
+  const due = state.finances.restaurantDue;
   if (maxLabel) {
-    maxLabel.textContent = `${state.finances.restaurantDue.toLocaleString('ar-EG')} ج.م`;
+    maxLabel.textContent = `${formatNum(due)} ج.م`;
   }
+
+  const pendingIds = getPendingTripIds();
+  const activeTrips = state.finances.unpaidTrips.filter(t => t.remainingDue > 0);
+  const defaultTrip = activeTrips.find(t => !pendingIds.has(t.id)) || activeTrips[0];
+  selectedSettlementTripId = defaultTrip ? defaultTrip.id : null;
+
   if (input) {
-    // Default suggestion: Full restaurant due
-    input.value = state.finances.restaurantDue;
+    input.value = defaultTrip ? defaultTrip.remainingDue : due;
   }
+
+  renderSettlementTripChips();
   if (modal) modal.classList.add('show');
 }
 
@@ -405,33 +1038,9 @@ function closeSettlementModal() {
   if (modal) modal.classList.remove('show');
 }
 
-function setQuickSettlement(preset) {
-  playChime('click');
-  const input = document.getElementById('settlementAmountInput');
-  if (!input) return;
-
-  if (preset === 'all') {
-    input.value = state.finances.restaurantDue;
-  } else if (preset === 'leave_fakka') {
-    // Leave 210 EGP for change, remit the rest roundly
-    const safeAmount = Math.max(0, state.finances.restaurantDue - 210);
-    input.value = safeAmount;
-  } else if (preset === '1000') {
-    input.value = Math.min(state.finances.cashInHand, 1000);
-  } else if (preset === '500') {
-    input.value = Math.min(state.finances.cashInHand, 500);
-  }
-
-  // Update active chip styling
-  document.querySelectorAll('.quick-chip').forEach(chip => {
-    chip.classList.toggle('active', chip.dataset.preset === preset);
-  });
-}
-
 function submitSettlement() {
   const input = document.getElementById('settlementAmountInput');
   const notesInput = document.getElementById('settlementNotesInput');
-  const receiverSelect = document.getElementById('settlementReceiverSelect');
   const amount = parseFloat(input.value) || 0;
 
   if (amount <= 0) {
@@ -439,54 +1048,147 @@ function submitSettlement() {
     return;
   }
 
+  if (amount > state.finances.restaurantDue) {
+    showToast(`المبلغ أكبر من مستحقات المطعم: ${formatNum(state.finances.restaurantDue)} ج.م`, 'error');
+    return;
+  }
+
   if (amount > state.finances.cashInHand) {
-    showToast(`المبلغ المدخل أكبر من الكاش المتوفر معك: ${state.finances.cashInHand} ج.م`, 'error');
+    showToast(`المبلغ أكبر من الكاش المتوفر معك: ${formatNum(state.finances.cashInHand)} ج.م`, 'error');
     return;
   }
 
   const btn = document.getElementById('confirmSettlementBtn');
   btn.disabled = true;
-  btn.innerHTML = '<span class="material-symbols-outlined animate-spin">progress_activity</span> جاري تسجيل التوريد...';
+  btn.innerHTML = '<span class="material-symbols-outlined animate-spin">progress_activity</span> جاري إرسال الطلب...';
+
+  const targetTripId = selectedSettlementTripId;
 
   setTimeout(() => {
-    playChime('success');
-    state.finances.cashInHand -= amount;
-    state.finances.restaurantDue = Math.max(0, state.finances.restaurantDue - amount);
-
-    const receiverName = receiverSelect ? receiverSelect.value : 'كاشير الفرع';
+    playChime('click');
     const notesText = notesInput ? notesInput.value.trim() : '';
+    const settlementId = `SET-${Math.floor(100 + Math.random() * 900)}`;
 
-    // Record settlement transaction
+    // Do NOT deduct cashInHand or restaurantDue until confirmed by cashier/admin
     state.finances.settlementsHistory.unshift({
-      id: `SET-${Math.floor(100 + Math.random() * 900)}`,
+      id: settlementId,
+      tripId: targetTripId,
       amount: amount,
       remainingInHand: state.finances.cashInHand,
-      receiver: receiverName,
+      receiver: 'كاشير الفرع',
+      status: 'pending',
       time: 'الآن',
-      notes: notesText || (amount < state.finances.restaurantDue ? 'توريد جزئي - تم إبقاء جزء فكة' : 'توريد كامل مستحقات المطعم')
+      notes: notesText
     });
 
     updateUI();
     closeSettlementModal();
 
     btn.disabled = false;
-    btn.innerHTML = '<span class="material-symbols-outlined">payments</span><span>تأكيد التوريد واستخراج الإيصال</span>';
+    btn.innerHTML = '<span class="material-symbols-outlined">send</span><span>إرسال طلب التوريد</span>';
 
-    showToast(`تم توريد ${amount.toLocaleString('ar-EG')} ج.م بنجاح إلى ${receiverName}`, 'success');
-  }, 750);
+    showToast(`تم إرسال طلب توريد ${formatNum(amount)} ج.م — بانتظار تأكيد الكاشير`, 'normal', 3500);
+
+    // Mock cashier/admin confirmation after 4 seconds so both states can be previewed
+    setTimeout(() => {
+      const target = state.finances.settlementsHistory.find(s => s.id === settlementId);
+      if (target && target.status === 'pending') {
+        target.status = 'confirmed';
+        state.finances.cashInHand = Math.max(0, state.finances.cashInHand - target.amount);
+        state.finances.restaurantDue = Math.max(0, state.finances.restaurantDue - target.amount);
+        target.remainingInHand = state.finances.cashInHand;
+        deductFromUnpaidTrips(target.amount, target.tripId);
+        updateUI();
+        renderSettlementTripChips();
+        playChime('success');
+        showToast(`تم تأكيد استلام ${formatNum(target.amount)} ج.م من الكاشير`, 'success');
+      }
+    }, 4000);
+  }, 600);
 }
 
 // ==========================================================================
-// AUTHENTICATION LOGIC (Login, Register, OTP Verification)
+// AUTHENTICATION LOGIC (Login, Register, OTP, Pending Admin Approval)
 // ==========================================================================
+function renderPendingView() {
+  const reg = state.auth.pendingRegistration || {
+    fullName: state.auth.user.fullName,
+    phone: state.auth.user.phone,
+    vehicle: state.auth.user.vehicle,
+    branch: state.captain.branchName
+  };
+
+  const nameEl = document.getElementById('pendingName');
+  const phoneEl = document.getElementById('pendingPhone');
+  const vehicleEl = document.getElementById('pendingVehicle');
+  const branchEl = document.getElementById('pendingBranch');
+  const headingEl = document.getElementById('pendingHeading');
+  const subheadingEl = document.getElementById('pendingSubheading');
+  const iconBox = document.getElementById('pendingStatusIconBox');
+  const iconEl = document.getElementById('pendingStatusIcon');
+
+  if (nameEl) nameEl.textContent = reg.fullName;
+  if (phoneEl) phoneEl.textContent = reg.phone;
+  if (vehicleEl) vehicleEl.textContent = reg.vehicle;
+  if (branchEl) branchEl.textContent = reg.branch;
+
+  if (state.auth.accountStatus === 'rejected') {
+    if (headingEl) headingEl.textContent = 'تم رفض طلب الانضمام';
+    if (subheadingEl) subheadingEl.textContent = 'يرجى التواصل مع إدارة الفرع لمراجعة بياناتك';
+    if (iconBox) {
+      iconBox.style.backgroundColor = 'var(--error-bg)';
+      iconBox.style.color = 'var(--error)';
+    }
+    if (iconEl) iconEl.textContent = 'cancel';
+  } else {
+    if (headingEl) headingEl.textContent = 'حسابك قيد المراجعة';
+    if (subheadingEl) subheadingEl.textContent = 'تم إرسال بياناتك بنجاح إلى إدارة المطعم لتفعيل الحساب';
+    if (iconBox) {
+      iconBox.style.backgroundColor = 'var(--price-gold-bg)';
+      iconBox.style.color = 'var(--price-gold-text)';
+    }
+    if (iconEl) iconEl.textContent = 'hourglass_top';
+  }
+}
+
+function checkAccountStatus() {
+  if (connected) return connected.registration.status();
+  playChime('click');
+  const btn = document.getElementById('checkApprovalBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="material-symbols-outlined animate-spin">progress_activity</span> جاري التحقق...';
+  }
+
+  setTimeout(() => {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<span class="material-symbols-outlined">refresh</span><span>تحديث حالة الحساب</span>';
+    }
+
+    if (state.auth.accountStatus === 'active') {
+      state.auth.isAuthenticated = true;
+      playChime('success');
+      showToast('تم تفعيل حسابك! أهلاً بك في الوردية', 'success');
+      navigateTo('home');
+    } else if (state.auth.accountStatus === 'rejected') {
+      renderPendingView();
+      showToast('الحساب مرفوض — يرجى التواصل مع إدارة الفرع', 'error');
+    } else {
+      showToast('الطلب ما زال قيد مراجعة الأدمن', 'normal');
+    }
+  }, 600);
+}
+
 function handleLogin() {
+  if (connected) return connected.login();
   const usernameInput = document.getElementById('loginUsername');
   const passwordInput = document.getElementById('loginPassword');
   const branchInput = document.getElementById('loginBranchInput');
   const btn = document.getElementById('loginSubmitBtn');
 
-  if (!usernameInput.value.trim()) {
-    showToast('يرجى إدخال اسم المستخدم أو رقم الهاتف', 'error');
+  if (!usernameInput.value.trim() || !passwordInput.value.trim()) {
+    showToast('يرجى إدخال رقم الهاتف وكلمة المرور', 'error');
     return;
   }
 
@@ -494,6 +1196,16 @@ function handleLogin() {
   btn.innerHTML = '<span class="material-symbols-outlined animate-spin">progress_activity</span> جاري التحقق...';
 
   setTimeout(() => {
+    btn.disabled = false;
+    btn.innerHTML = '<span class="material-symbols-outlined">login</span><span>تسجيل الدخول للوردية</span>';
+
+    if (state.auth.accountStatus !== 'active') {
+      renderPendingView();
+      navigateTo('pending');
+      showToast(state.auth.accountStatus === 'rejected' ? 'الحساب غير مفعّل' : 'حسابك ما زال قيد مراجعة الأدمن', 'normal');
+      return;
+    }
+
     playChime('success');
     state.auth.isAuthenticated = true;
     state.auth.user.username = usernameInput.value.trim();
@@ -504,14 +1216,13 @@ function handleLogin() {
         profileBranchEl.textContent = `${branchInput.value} • وردية نشطة`;
       }
     }
-    btn.disabled = false;
-    btn.innerHTML = '<span class="material-symbols-outlined">login</span><span>تسجيل الدخول للوردية</span>';
     showToast('تم تسجيل الدخول بنجاح! وردية موفقة', 'success');
     navigateTo('home');
-  }, 700);
+  }, 650);
 }
 
 function handleRegister() {
+  if (connected) return connected.registration.start();
   const nameInput = document.getElementById('regFullName');
   const phoneInput = document.getElementById('regPhone');
   const vehicleSelect = document.getElementById('regVehicle');
@@ -524,29 +1235,36 @@ function handleRegister() {
   }
 
   btn.disabled = true;
-  btn.innerHTML = '<span class="material-symbols-outlined animate-spin">progress_activity</span> جاري إنشاء الحساب...';
+  btn.innerHTML = '<span class="material-symbols-outlined animate-spin">progress_activity</span> جاري إرسال الطلب...';
 
   setTimeout(() => {
     playChime('click');
-    state.auth.user.fullName = nameInput.value.trim();
-    state.auth.user.phone = phoneInput.value.trim();
-    if (vehicleSelect) state.auth.user.vehicle = vehicleSelect.value;
-    if (branchInput && branchInput.value) state.captain.branchName = branchInput.value;
+    const regData = {
+      fullName: nameInput.value.trim(),
+      phone: phoneInput.value.trim(),
+      vehicle: vehicleSelect ? vehicleSelect.value : 'دراجة نارية',
+      branch: branchInput ? branchInput.value : state.captain.branchName
+    };
+    state.auth.pendingRegistration = regData;
+    state.auth.user.fullName = regData.fullName;
+    state.auth.user.phone = regData.phone;
+    state.auth.user.vehicle = regData.vehicle;
+    state.captain.branchName = regData.branch;
 
     btn.disabled = false;
     btn.innerHTML = '<span class="material-symbols-outlined">how_to_reg</span><span>إنشاء الحساب ومتابعة التحقق</span>';
 
-    // Move to OTP verification view
     const targetPhoneLabel = document.getElementById('otpTargetPhone');
-    if (targetPhoneLabel) targetPhoneLabel.textContent = phoneInput.value.trim();
+    if (targetPhoneLabel) targetPhoneLabel.textContent = regData.phone;
 
     showToast('تم إرسال كود التحقق السداسي عبر WhatsApp / SMS', 'normal');
     navigateTo('otp');
     startOtpCountdown();
-  }, 650);
+  }, 600);
 }
 
 function handleOtpVerify() {
+  if (connected) return connected.registration.verify();
   const inputs = document.querySelectorAll('.otp-box');
   const code = Array.from(inputs).map(i => i.value).join('');
   const btn = document.getElementById('verifyOtpBtn');
@@ -561,12 +1279,16 @@ function handleOtpVerify() {
 
   setTimeout(() => {
     playChime('success');
-    state.auth.isAuthenticated = true;
+    state.auth.isAuthenticated = false;
+    state.auth.accountStatus = 'pending';
+
     btn.disabled = false;
-    btn.innerHTML = '<span class="material-symbols-outlined">verified</span><span>تأكيد الرمز وبدء الوردية</span>';
-    showToast('تم تأكيد الحساب بنجاح! أنت الآن في وردية التوصيل', 'success');
-    navigateTo('home');
-  }, 750);
+    btn.innerHTML = '<span class="material-symbols-outlined">verified</span><span>تأكيد الرمز وإرسال الطلب للأدمن</span>';
+
+    renderPendingView();
+    showToast('تم تأكيد الموبايل وإرسال طلبك لمراجعة الأدمن', 'success');
+    navigateTo('pending');
+  }, 650);
 }
 
 let otpTimerInterval = null;
@@ -575,11 +1297,9 @@ function startOtpCountdown() {
   const timerLabel = document.getElementById('otpCountdownLabel');
   const resendBtn = document.getElementById('otpResendBtn');
 
-  if (resendBtn) {
-    resendBtn.style.display = 'none';
-  }
-
+  if (resendBtn) resendBtn.style.display = 'none';
   if (otpTimerInterval) clearInterval(otpTimerInterval);
+
   otpTimerInterval = setInterval(() => {
     timeLeft--;
     if (timerLabel) {
@@ -603,13 +1323,13 @@ function resendOtp() {
 }
 
 function logout() {
+  if (connected) return connected.logout();
   playChime('click');
   state.auth.isAuthenticated = false;
   showToast('تم تسجيل الخروج بنجاح', 'normal');
   navigateTo('auth');
 }
 
-// Setup OTP Inputs Auto-Advancing
 function initOtpInputs() {
   const boxes = document.querySelectorAll('.otp-box');
   boxes.forEach((box, index) => {
@@ -641,50 +1361,74 @@ function initOtpInputs() {
   });
 }
 
+// ==========================================================================
 // Update Dynamic UI Fields
+// ==========================================================================
 function updateUI() {
-  // Stats on Home View
+  renderHomeOrderCard();
+  renderTripStops();
+  renderOrderDetails();
+
+  const deliveredCount = state.history.filter(h => h.status !== 'failed').length;
   const statOrders = document.getElementById('statCompletedOrders');
   const statCash = document.getElementById('statCashCustody');
-  if (statOrders) statOrders.textContent = `${state.captain.ordersCompleted} طلبات`;
-  if (statCash) statCash.textContent = `${state.finances.cashInHand.toLocaleString('ar-EG')} ج.م`;
+  if (statOrders) statOrders.textContent = `${formatNum(deliveredCount)} طلبات`;
+  if (statCash) statCash.textContent = `${formatNum(state.finances.cashInHand)} ج.م`;
 
-  // Finances Screen
+  const historyCountTag = document.getElementById('historyCountTag');
+  if (historyCountTag) historyCountTag.textContent = `${formatNum(state.history.length)} طلبات اليوم`;
+
   const finCashInHand = document.getElementById('finCashInHand');
   const finRestaurantDue = document.getElementById('finRestaurantDue');
   const finRiderFees = document.getElementById('finRiderFees');
   const finDigitalAmount = document.getElementById('finDigitalAmount');
   const profileCustodyCash = document.getElementById('profileCustodyCash');
 
-  if (finCashInHand) finCashInHand.textContent = `${state.finances.cashInHand.toLocaleString('ar-EG')} ج.م`;
-  if (finRestaurantDue) finRestaurantDue.textContent = `${state.finances.restaurantDue.toLocaleString('ar-EG')} ج.م`;
-  if (finRiderFees) finRiderFees.textContent = `${state.finances.riderFeesEarned.toLocaleString('ar-EG')} ج.م`;
-  if (finDigitalAmount) finDigitalAmount.textContent = `${state.finances.digitalAmount.toLocaleString('ar-EG')} ج.م`;
-  if (profileCustodyCash) profileCustodyCash.textContent = `${state.finances.cashInHand.toLocaleString('ar-EG')} ج.م`;
+  if (finCashInHand) finCashInHand.textContent = `${formatNum(state.finances.cashInHand)} ج.م`;
+  if (finRestaurantDue) finRestaurantDue.textContent = `${formatNum(state.finances.restaurantDue)} ج.م`;
+  if (finRiderFees) finRiderFees.textContent = `${formatNum(state.finances.riderFeesEarned)} ج.م`;
+  if (finDigitalAmount) finDigitalAmount.textContent = `${formatNum(state.finances.digitalAmount)} ج.م`;
+  if (profileCustodyCash) profileCustodyCash.textContent = `${formatNum(state.finances.cashInHand)} ج.م`;
 
-  // Render Settlements Ledger (سجل التوريدات)
+  const pendingTotal = state.finances.settlementsHistory
+    .filter(s => s.status === 'pending')
+    .reduce((sum, s) => sum + s.amount, 0);
+  const finPendingRow = document.getElementById('finPendingRow');
+  const finPendingAmount = document.getElementById('finPendingAmount');
+  if (finPendingRow && finPendingAmount) {
+    finPendingRow.style.display = pendingTotal > 0 ? 'flex' : 'none';
+    finPendingAmount.textContent = `${formatNum(pendingTotal)} ج.م`;
+  }
+
   const ledgerContainer = document.getElementById('settlementsLedgerList');
   if (ledgerContainer) {
     if (state.finances.settlementsHistory.length === 0) {
       ledgerContainer.innerHTML = '<div style="text-align: center; color: var(--text-muted); font-size: 12px; padding: 12px;">لا توجد عمليات توريد سابقة اليوم</div>';
     } else {
-      ledgerContainer.innerHTML = state.finances.settlementsHistory.map(item => `
-        <div class="ledger-item">
-          <div class="ledger-item-left">
-            <span class="ledger-item-title">${item.id} — ${item.receiver}</span>
-            <span class="ledger-item-time">${item.time} • ${item.notes}</span>
-          </div>
-          <div class="ledger-item-right">
-            <span class="ledger-item-amount">- ${item.amount.toLocaleString('ar-EG')} ج.م</span>
-            <span class="ledger-item-rem">المتبقي باليد: ${item.remainingInHand.toLocaleString('ar-EG')} ج.م</span>
-          </div>
-        </div>
-      `).join('');
+      ledgerContainer.innerHTML = state.finances.settlementsHistory.map(item => {
+        const statusLabel = item.status === 'confirmed'
+          ? '✓ تم التأكيد'
+          : (item.status === 'rejected' ? '✕ مرفوض' : '⏳ قيد التأكيد');
+        const statusClass = item.status === 'confirmed' ? 'confirmed' : (item.status === 'rejected' ? 'rejected' : 'pending');
+
+        return `
+          <div class="ledger-item">
+            <div class="ledger-row">
+              <span class="ledger-item-title">${item.receiver} <span class="ledger-item-time">• ${item.time}</span></span>
+              <span class="ledger-item-amount">- ${formatNum(item.amount)} ج.م</span>
+            </div>
+            <div class="ledger-row">
+              <span class="status-badge ${statusClass}">${statusLabel}</span>
+              <span class="ledger-item-rem">المتبقي: ${formatNum(item.remainingInHand)} ج.م</span>
+            </div>
+            ${item.notes ? `<div class="ledger-item-time">${item.notes}</div>` : ''}
+          </div>`;
+      }).join('');
     }
   }
 
-  // Render History List (سجل الطلبات بدون شباك)
-  renderHistoryList('all');
+  const currentFilter = document.getElementById('historyFilterInput')?.value || 'all';
+  renderHistoryList(currentFilter);
 }
 
 function renderHistoryList(filterType = 'all') {
@@ -693,9 +1437,11 @@ function renderHistoryList(filterType = 'all') {
 
   let items = state.history;
   if (filterType === 'cash') {
-    items = items.filter(i => i.method === 'نقدي');
+    items = items.filter(i => i.status !== 'failed' && i.method === 'نقدي');
   } else if (filterType === 'digital') {
-    items = items.filter(i => i.method !== 'نقدي');
+    items = items.filter(i => i.status !== 'failed' && i.method !== 'نقدي');
+  } else if (filterType === 'failed') {
+    items = items.filter(i => i.status === 'failed');
   }
 
   if (items.length === 0) {
@@ -703,21 +1449,27 @@ function renderHistoryList(filterType = 'all') {
     return;
   }
 
-  historyContainer.innerHTML = items.map(item => `
-    <div class="history-item">
-      <div>
-        <div class="history-order-num">طلب ${item.id} — ${item.customer}</div>
-        <div class="history-meta">${item.location} • ${item.time} • أتعابك: +${item.fee} ج.م</div>
-      </div>
-      <div style="text-align: left;">
-        <div class="history-amount">${item.amount.toLocaleString('ar-EG')} ج.م</div>
-        <div style="font-size: 10px; color: var(--text-muted); font-weight: 600;">${item.method}</div>
-      </div>
-    </div>
-  `).join('');
+  historyContainer.innerHTML = items.map(item => {
+    const isFailed = item.status === 'failed';
+    const metaText = `${item.location} • ${item.time}`;
+
+    return `
+      <div class="history-item ${isFailed ? 'failed' : ''}">
+        <div class="ledger-row">
+          <span class="history-order-num">طلب ${item.id} — ${item.customer}</span>
+          <span class="history-amount ${isFailed ? 'failed' : ''}">${isFailed ? 'لم يُسلَّم' : `${formatNum(item.amount)} ج.م`}</span>
+        </div>
+        <div class="ledger-row">
+          <span class="history-meta">${metaText}</span>
+          <span style="font-size: 12px; color: var(--text-muted); font-weight: 600; white-space: nowrap;">${item.method}</span>
+        </div>
+        ${isFailed && item.failReason ? `<div class="history-meta" style="color: var(--error);">${item.failReason}</div>` : ''}
+      </div>`;
+  }).join('');
 }
 
 function filterHistoryOrders(filterType) {
+  if (connected) return connected.filterHistory();
   renderHistoryList(filterType);
 }
 
@@ -729,7 +1481,6 @@ function toggleCustomDropdown(dropdownId) {
   if (!target) return;
   const wasOpen = target.classList.contains('open');
 
-  // Close any open dropdowns across the document
   document.querySelectorAll('.app-custom-dropdown.open').forEach(dd => {
     dd.classList.remove('open');
   });
@@ -766,7 +1517,6 @@ function selectDropdownOption(dropdownId, value, icon, text) {
 
 // Initial Boot
 document.addEventListener('DOMContentLoaded', () => {
-  // Navigation Event Listeners
   document.querySelectorAll('.nav-item').forEach(button => {
     button.addEventListener('click', () => {
       const view = button.dataset.view;
@@ -774,24 +1524,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Break Toggle
   const breakBtn = document.getElementById('breakToggleBtn');
   if (breakBtn) breakBtn.addEventListener('click', toggleBreak);
-
-  // Cash Checkbox in Stop Details
-  const cashCheck = document.getElementById('cashCheckbox');
-  const completeBtn = document.getElementById('completeDeliveryBtn');
-  if (cashCheck && completeBtn) {
-    cashCheck.addEventListener('change', () => {
-      playChime('click');
-      completeBtn.disabled = !cashCheck.checked;
-    });
-  }
-
-  if (completeBtn) completeBtn.addEventListener('click', completeDelivery);
-
-  const openTripBtn = document.getElementById('openTripDetailsBtn');
-  if (openTripBtn) openTripBtn.addEventListener('click', () => navigateTo('trip'));
 
   const arrivedBtn = document.getElementById('arrivedAtCustomerBtn');
   if (arrivedBtn) {
@@ -801,18 +1535,25 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Quick Preset Chips for Settlement
-  document.querySelectorAll('.quick-chip').forEach(chip => {
+  document.querySelectorAll('#failedReasonsGrid .quick-chip').forEach(chip => {
     chip.addEventListener('click', () => {
-      setQuickSettlement(chip.dataset.preset);
+      playChime('click');
+      document.querySelectorAll('#failedReasonsGrid .quick-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+
+      const noteGroup = document.getElementById('failedReasonNoteGroup');
+      const notesInput = document.getElementById('failedDeliveryNotes');
+      const isOther = chip.dataset.reason === 'other';
+      if (noteGroup) noteGroup.style.display = isOther ? 'block' : 'none';
+      if (isOther && notesInput) notesInput.focus();
     });
   });
 
   initOtpInputs();
   initTheme();
-  updateUI();
+  if (connected) connected.boot();
+  else updateUI();
 
-  // Close custom dropdowns on click outside
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.app-custom-dropdown')) {
       document.querySelectorAll('.app-custom-dropdown.open').forEach(dd => {
@@ -821,9 +1562,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Trigger Top Chef branding splash loading sequence on app start
   triggerAppSplash();
 });
+
+function togglePasswordVisibility(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const showing = input.type === 'text';
+  input.type = showing ? 'password' : 'text';
+  const icon = btn ? btn.querySelector('.material-symbols-outlined') : null;
+  if (icon) icon.textContent = showing ? 'visibility' : 'visibility_off';
+}
 
 // Expose globals for onclick handlers
 window.navigateTo = navigateTo;
@@ -834,14 +1583,22 @@ window.triggerAppSplash = triggerAppSplash;
 window.setAppTheme = setAppTheme;
 window.toggleTheme = toggleTheme;
 window.applyTheme = applyTheme;
+window.completeDelivery = completeDelivery;
+window.openFailedDeliveryModal = openFailedDeliveryModal;
+window.closeFailedDeliveryModal = closeFailedDeliveryModal;
+window.submitFailedDelivery = submitFailedDelivery;
 window.openSettlementModal = openSettlementModal;
 window.closeSettlementModal = closeSettlementModal;
+window.selectSettlementTrip = selectSettlementTrip;
 window.submitSettlement = submitSettlement;
 window.handleLogin = handleLogin;
 window.handleRegister = handleRegister;
 window.handleOtpVerify = handleOtpVerify;
+window.checkAccountStatus = checkAccountStatus;
 window.resendOtp = resendOtp;
 window.logout = logout;
 window.toggleCustomDropdown = toggleCustomDropdown;
 window.selectDropdownOption = selectDropdownOption;
 window.filterHistoryOrders = filterHistoryOrders;
+window.recenterDeliveryMap = recenterDeliveryMap;
+window.togglePasswordVisibility = togglePasswordVisibility;

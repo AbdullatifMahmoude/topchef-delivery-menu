@@ -1,0 +1,23 @@
+# Frontend source & dev tooling (served from built dist/)
+/node_modules/
+/assets/
+/css/
+/js/
+/index.html
+/package.json
+/package-lock.json
+/vite.config.js
+
+# Local dev, tests, and caches
+.git/
+.fastapicloud/
+.pytest_cache/
+.venv/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db
+backend/tests/
+backend/data/
+backend/requirements-dev.txt
