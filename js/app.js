@@ -346,6 +346,8 @@ function toggleBreak() {
     btn.innerHTML = '<span class="material-symbols-outlined text-[15px]">play_arrow</span><span>استئناف</span>';
     btn.title = 'إنهاء الاستراحة واستئناف العمل';
     statusLabel.textContent = 'في استراحة';
+    statusLabel.parentElement.hidden = false;
+    statusDot?.setAttribute('aria-hidden', 'true');
     if (statusDot) statusDot.classList.add('break');
     if (statusPillDot) statusPillDot.classList.add('break');
     showToast('تم تفعيل وضع الاستراحة - تم إيقاف التكليفات مؤقتاً', 'normal');
@@ -354,10 +356,11 @@ function toggleBreak() {
     btn.classList.remove('active');
     btn.innerHTML = '<span class="material-symbols-outlined text-[15px]">bedtime</span><span>استراحة</span>';
     btn.title = 'أخذ استراحة مؤقتة';
-    statusLabel.textContent = 'متصل وجاهز';
+    statusLabel.parentElement.hidden = true;
+    statusDot?.setAttribute('aria-hidden', 'false');
     if (statusDot) statusDot.classList.remove('break');
     if (statusPillDot) statusPillDot.classList.remove('break');
-    showToast('أهلاً بك! أنت الآن متصل وجاهز لاستقبال الطلبات', 'success');
+    showToast('تم استئناف استقبال الطلبات', 'success');
   }
 }
 
@@ -403,7 +406,6 @@ function renderHomeOrderCard() {
           <span class="material-symbols-outlined text-[30px]">two_wheeler</span>
         </div>
         <div class="empty-state-title">مفيش طلبات دلوقتي</div>
-        <div class="empty-state-desc">أنت متصل وجاهز لاستقبال أول طلب جديد من الفرع</div>
       </div>
     `;
     return;

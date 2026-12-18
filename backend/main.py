@@ -171,6 +171,7 @@ def create_app(
                 "INSERT INTO sessions (token_hash, captain_id, expires_at) VALUES (?, ?, ?)",
                 (token_hash(token), captain["id"], now + SESSION_SECONDS),
             )
+            db.execute("UPDATE captains SET availability = 'online' WHERE id = ?", (captain["id"],))
         return {"access_token": token, "token_type": "bearer", "expires_in": SESSION_SECONDS}
 
     @app.post("/api/v1/auth/logout", status_code=204)

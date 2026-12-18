@@ -103,15 +103,18 @@ def test_session_and_availability(api):
     assert client.get(f"{BASE}/me").status_code == 401
     assert client.post(f"{BASE}/auth/login", json={"username": "first", "password": "wrong"}).status_code == 401
     headers = login("first")
+    other_session = login("first")
     assert client.get("/health").json() == {"status": "ok"}
-    assert client.get(f"{BASE}/me", headers=headers).json()["availability"] == "offline"
+    assert client.get(f"{BASE}/me", headers=headers).json()["availability"] == "online"
     assert client.patch(f"{BASE}/me/availability", headers=headers, json={"availability": "break"}).status_code == 200
     profile = client.get(f"{BASE}/me", headers=headers).json()
     assert profile["availability"] == "break"
+    assert client.get(f"{BASE}/me", headers=other_session).json()["availability"] == "break"
     assert "password_hash" not in profile
     assert client.post(f"{BASE}/auth/logout", headers=headers).status_code == 204
     assert client.get(f"{BASE}/me", headers=headers).status_code == 401
-    assert client.get(f"{BASE}/me", headers=login("first")).json()["availability"] == "offline"
+    assert client.get(f"{BASE}/me", headers=other_session).json()["availability"] == "offline"
+    assert client.get(f"{BASE}/me", headers=login("first")).json()["availability"] == "online"
 
 
 def test_failed_delivery_leaves_active_list_and_does_not_collect_cash(api):

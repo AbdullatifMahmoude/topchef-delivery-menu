@@ -13,7 +13,7 @@ const statusLabels = {
   returned: 'الفرع استلم المرتجع',
   failed: 'تعذّر التسليم'
 };
-const availabilityLabels = { online: 'متصل وجاهز', break: 'في استراحة', offline: 'غير متصل' };
+const availabilityLabels = { online: 'متصل', break: 'في استراحة', offline: 'غير متصل' };
 const payments = { cash: 'نقدي', instapay: 'إنستاباي', wallet: 'محفظة إلكترونية' };
 const currency = new Intl.NumberFormat('ar-EG', { style: 'currency', currency: 'EGP' });
 const el = id => document.getElementById(id);
@@ -40,9 +40,10 @@ async function prepareAvatar(file) {
 }
 
 class ApiError extends Error {
-  constructor(status) {
+  constructor(status, detail) {
     super(`Delivery API error ${status}`);
     this.status = status;
+    this.detail = detail;
   }
 }
 
@@ -91,7 +92,10 @@ export function connectCaptainApp({ navigate, notify }) {
       signal: AbortSignal.timeout(timeout),
       cache: 'no-store'
     });
-    if (!response.ok) throw new ApiError(response.status);
+    if (!response.ok) {
+      const data = path.startsWith('/registration/') ? await response.json().catch(() => null) : null;
+      throw new ApiError(response.status, typeof data?.detail === 'string' ? data.detail : undefined);
+    }
     return response.status === 204 ? null : response.json();
   }
 
@@ -128,14 +132,18 @@ export function connectCaptainApp({ navigate, notify }) {
     const name = profile.captain_profile?.display_name || profile.name || profile.username;
     for (const item of document.querySelectorAll('.captain-name, .profile-name')) item.textContent = name;
     setAvatar(profile.captain_profile?.photo);
-    el('captainStatusLabel').textContent = availabilityLabels[profile.availability] || availabilityLabels.offline;
+    const online = profile.availability === 'online';
+    const statusLabel = el('captainStatusLabel');
+    statusLabel.textContent = availabilityLabels[profile.availability] || availabilityLabels.offline;
+    statusLabel.parentElement.hidden = online;
+    el('statusDot').setAttribute('aria-hidden', String(!online));
     const button = el('breakToggleBtn');
     button.disabled = availabilityBusy;
     button.querySelector('span:last-child').textContent = {
       online: 'استراحة', break: 'استئناف الشغل', offline: 'اتصال'
     }[profile.availability] || 'اتصال';
     button.classList.toggle('active', profile.availability === 'break');
-    for (const id of ['statusDot', 'statusPillDot']) el(id).classList.toggle('break', profile.availability !== 'online');
+    for (const id of ['statusDot', 'statusPillDot']) el(id).classList.toggle('break', !online);
   }
 
   function setAvatar(photo) {

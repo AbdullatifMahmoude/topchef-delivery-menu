@@ -54,13 +54,13 @@
         <div class="header-right">
           <div class="avatar-wrapper" onclick="navigateTo('profile')" style="cursor: pointer;">
             <img class="avatar-img" src="assets/logo.png" alt="صورة الكابتن">
-            <span class="status-dot" id="statusDot"></span>
+            <span class="status-dot" id="statusDot" role="img" aria-label="متصل"></span>
           </div>
           <div class="captain-info-col">
             <div class="captain-name">كابتن أحمد</div>
-            <div class="captain-status-row">
+            <div class="captain-status-row" hidden>
               <span class="status-indicator-dot" id="statusPillDot"></span>
-              <span class="captain-status-label" id="captainStatusLabel">متصل وجاهز</span>
+              <span class="captain-status-label" id="captainStatusLabel"></span>
             </div>
           </div>
         </div>

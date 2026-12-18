@@ -1,7 +1,9 @@
 import json
 from base64 import b64encode
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from io import BytesIO
+from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -11,6 +13,24 @@ from sqlalchemy import create_engine, select
 
 from backend import registration
 from backend.main import create_app
+
+
+@pytest.mark.parametrize(
+    ("delivery_db", "expected_database"),
+    [(None, "managed"), (" ", "managed"), ("postgresql://localhost/override", "override")],
+)
+def test_registration_engine_uses_managed_database_url(monkeypatch, delivery_db, expected_database):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://localhost/managed")
+    monkeypatch.delenv("DELIVERY_DATABASE_URL", raising=False)
+    if delivery_db is not None:
+        monkeypatch.setenv("DELIVERY_DATABASE_URL", delivery_db)
+    build_engine = Mock()
+    monkeypatch.setattr(registration, "create_engine", build_engine)
+
+    assert registration.registration_engine() is build_engine.return_value
+    url = build_engine.call_args.args[0]
+    assert url.database == expected_database
+    assert url.drivername == "postgresql+psycopg"
 
 
 def test_restaurant_order_flow(tmp_path):
@@ -24,6 +44,7 @@ def test_restaurant_order_flow(tmp_path):
         if path == "/auth/login":
             assert request.url.params["role"] == "delivery"
             assert json.loads(request.content) == {"username": "captain", "password": "test"}
+            availability = "online"
             return httpx.Response(200, json={"access_token": "upstream-token", "role": "delivery"})
         assert request.headers["authorization"] == "Bearer upstream-token"
         if path == "/delivery/me":
@@ -61,6 +82,7 @@ def test_restaurant_order_flow(tmp_path):
         assert login.status_code == 200
         assert calls == [("POST", "/auth/login")]
         headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        assert client.get(f"{base}/me", headers=headers).json()["availability"] == "online"
         assert client.get(f"{base}/orders", headers=headers).json()["orders"][0]["status"] == "ready"
         assert client.post(f"{base}/orders/42/pickup", headers=headers, json={"attempt": 2}).json()["status"] == "out_for_delivery"
         assert client.post(f"{base}/orders/42/deliver", headers=headers, json={"cash_collected": True, "attempt": 2}).json()["status"] == "delivered"
@@ -190,7 +212,9 @@ def test_registration_verifies_locally_and_only_provisions_on_approval(registrat
     assert client.post(f"{path}/verify", json={**token, "code": wrong}).status_code == 422
     assert client.post(f"{path}/verify", json={**token, "code": code}).json() == {"status": "pending"}
     assert client.post(f"{path}/status", json=token).json() == {"status": "pending"}
-    assert client.post(f"{path}/start", json=form).status_code == 429
+    duplicate = client.post(f"{path}/start", json=form)
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"] == "بعت طلب تسجيل بالبيانات دي قبل كده"
     assert len(calls) == 1
     item = client.get(queue, headers=service).json()["requests"][0]
     assert set(item) == {"id", "email", "full_name", "phone"}
@@ -211,6 +235,138 @@ def test_registration_verifies_locally_and_only_provisions_on_approval(registrat
     with db.connect() as conn:
         row = conn.execute(select(registration.registrations)).one()
         assert row.decided_by == 7 and row.password_hash is None and row.code_hash is None
+
+
+@pytest.mark.parametrize("change", [{"full_name": "Updated Captain"}, {"password": "NewPassword123"}])
+def test_captain_registration_replaces_pending_request_after_verification(registration_journey, monkeypatch, change):
+    client, db, form, calls, _, accounts, service = registration_journey
+    path = "/api/v1/registration"
+    queue = "/internal/registrations"
+    original = {"request_token": client.post(f"{path}/start", json=form).json()["request_token"]}
+    assert client.post(f"{path}/verify", json={**original, "code": calls[-1][1]["code"]}).json() == {"status": "pending"}
+    previous = client.get(queue, headers=service).json()["requests"][0]
+    later = registration.now() + timedelta(minutes=2)
+    monkeypatch.setattr(registration, "now", lambda: later)
+    assert client.post(f"{path}/start", json=form).status_code == 409
+    assert len(calls) == 1
+
+    revised = {**form, **change}
+    updated = {"request_token": client.post(f"{path}/start", json=revised).json()["request_token"]}
+    assert client.get(queue, headers=service).json()["requests"] == [previous]
+    assert client.post(f"{path}/verify", json={**updated, "code": calls[-1][1]["code"]}).json() == {"status": "pending"}
+
+    assert client.post(f"{path}/status", json=original).json() == {"status": "superseded"}
+    (current,) = client.get(queue, headers=service).json()["requests"]
+    assert current["id"] != previous["id"] and current["full_name"] == revised["full_name"]
+    approval = {"outcome": "approved", "admin_id": 7}
+    assert client.post(f"{queue}/{previous['id']}/decision", headers=service, json=approval).status_code == 409
+    assert client.post(f"{queue}/{current['id']}/decision", headers=service, json=approval).json() == {"status": "approved"}
+    assert accounts == {current["id"]: 1}
+    assert registration.bcrypt.checkpw(revised["password"].encode(), calls[-1][1]["password_hash"].encode())
+    with db.connect() as conn:
+        old = conn.execute(select(registration.registrations).where(registration.registrations.c.id == previous["id"])).one()
+        assert old.password_hash is None and old.code_hash is None
+
+
+def test_captain_registration_email_change_requires_both_codes(registration_journey):
+    client, _, form, calls, _, accounts, service = registration_journey
+    path = "/api/v1/registration"
+    queue = "/internal/registrations"
+    original = {"request_token": client.post(f"{path}/start", json=form).json()["request_token"]}
+    assert client.post(f"{path}/verify", json={**original, "code": calls[-1][1]["code"]}).json() == {"status": "pending"}
+    previous = client.get(queue, headers=service).json()["requests"][0]
+    new_email = "new-captain@example.com"
+    start = client.post(f"{path}/start", json={**form, "email": new_email})
+    assert start.status_code == 201, start.text
+    assert start.json()["status"] == "verify_old_email"
+    updated = {"request_token": start.json()["request_token"]}
+    assert [data["email"] for _, data in calls] == [form["email"], form["email"]]
+    old_code = calls[-1][1]["code"]
+    wrong = "000000" if old_code != "000000" else "000001"
+    assert client.post(f"{path}/verify", json={**updated, "code": wrong}).status_code == 422
+    assert len(calls) == 2
+    assert client.post(f"{path}/verify", json={**updated, "code": old_code}).json() == {"status": "verify_new_email"}
+    assert client.get(queue, headers=service).json()["requests"] == [previous]
+    assert calls[-1][1]["email"] == new_email
+    new_code = calls[-1][1]["code"]
+    assert old_code != new_code
+    assert client.post(f"{path}/verify", json={**updated, "code": old_code}).status_code == 422
+    assert client.post(f"{path}/verify", json={**updated, "code": new_code}).json() == {"status": "pending"}
+    (current,) = client.get(queue, headers=service).json()["requests"]
+    assert current["id"] != previous["id"] and current["email"] == new_email
+    assert client.post(f"{path}/status", json=original).json() == {"status": "superseded"}
+    assert accounts == {}
+
+
+def test_late_code_cannot_put_older_submission_back_in_review(registration_journey, monkeypatch):
+    client, _, form, calls, _, _, service = registration_journey
+    path = "/api/v1/registration"
+    first = client.post(f"{path}/start", json=form).json()
+    first_code = calls[-1][1]["code"]
+    later = registration.now() + timedelta(minutes=2)
+    monkeypatch.setattr(registration, "now", lambda: later)
+    second = client.post(f"{path}/start", json={**form, "full_name": "Most Recent Captain"}).json()
+    assert client.post(f"{path}/verify", json={
+        "request_token": second["request_token"], "code": calls[-1][1]["code"],
+    }).json() == {"status": "pending"}
+    assert client.post(f"{path}/verify", json={
+        "request_token": first["request_token"], "code": first_code,
+    }).json() == {"status": "superseded"}
+    (current,) = client.get("/internal/registrations", headers=service).json()["requests"]
+    assert current["full_name"] == "Most Recent Captain"
+
+
+def test_failed_new_email_delivery_preserves_the_original_request(registration_journey):
+    client, db, form, calls, failures, _, service = registration_journey
+    path = "/api/v1/registration"
+    original = {"request_token": client.post(f"{path}/start", json=form).json()["request_token"]}
+    assert client.post(f"{path}/verify", json={**original, "code": calls[-1][1]["code"]}).json() == {"status": "pending"}
+    updated = {"request_token": client.post(f"{path}/start", json={
+        **form, "email": "new-captain@example.com",
+    }).json()["request_token"]}
+    failures["/internal/delivery-registration/email"] = 503
+
+    response = client.post(f"{path}/verify", json={**updated, "code": calls[-1][1]["code"]})
+    assert response.status_code == 502
+    (current,) = client.get("/internal/registrations", headers=service).json()["requests"]
+    assert current["email"] == form["email"]
+    assert client.post(f"{path}/status", json=updated).status_code == 410
+    with db.connect() as conn:
+        failed = conn.execute(select(registration.registrations).where(
+            registration.registrations.c.id == registration.digest(updated["request_token"]),
+        )).one()
+        assert failed.password_hash is None and failed.code_hash is None
+
+
+def test_approval_and_replacement_cannot_both_take_effect(registration_journey, monkeypatch):
+    client, _, form, calls, _, accounts, service = registration_journey
+    path = "/api/v1/registration"
+    queue = "/internal/registrations"
+    original = {"request_token": client.post(f"{path}/start", json=form).json()["request_token"]}
+    client.post(f"{path}/verify", json={**original, "code": calls[-1][1]["code"]}).raise_for_status()
+    (previous,) = client.get(queue, headers=service).json()["requests"]
+    later = registration.now() + timedelta(minutes=2)
+    monkeypatch.setattr(registration, "now", lambda: later)
+    updated = {"request_token": client.post(f"{path}/start", json={
+        **form, "full_name": "Updated Captain",
+    }).json()["request_token"]}
+    code = calls[-1][1]["code"]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        approve = pool.submit(client.post, f"{queue}/{previous['id']}/decision", headers=service,
+                              json={"outcome": "approved", "admin_id": 7})
+        replace = pool.submit(client.post, f"{path}/verify", json={**updated, "code": code})
+        approval = approve.result()
+        replacement = replace.result()
+
+    requests = client.get(queue, headers=service).json()["requests"]
+    if approval.status_code == 200:
+        assert replacement.status_code == 409 or replacement.json() == {"status": "superseded"}
+        assert requests == [] and accounts == {previous["id"]: 1}
+    else:
+        assert approval.status_code == 409, approval.text
+        assert replacement.json() == {"status": "pending"}
+        assert len(requests) == 1 and requests[0]["full_name"] == "Updated Captain"
+        assert accounts == {}
 
 
 def test_approval_recovers_a_lost_account_response(registration_journey):

@@ -376,6 +376,10 @@ html, body {
   margin-top: 2px;
 }
 
+.captain-status-row[hidden] {
+  display: none;
+}
+
 .status-indicator-dot {
   width: 7px;
   height: 7px;

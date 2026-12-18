@@ -1,5 +1,10 @@
 const STORAGE = 'topchef_delivery_registration';
 const el = id => document.getElementById(id);
+const codeStages = new Set(['unverified', 'verify_old_email', 'verify_new_email']);
+
+function clearCode() {
+  document.querySelectorAll('.otp-box').forEach(input => { input.value = ''; });
+}
 
 export function connectRegistration({ request, navigate, notify }) {
   let registration;
@@ -22,7 +27,7 @@ export function connectRegistration({ request, navigate, notify }) {
     button.disabled = true;
     try {
       const result = await request(`/registration/${path}`, {
-        method: 'POST', body, credential: null, timeout: path === 'start' ? 35000 : 12000
+        method: 'POST', body, credential: null, timeout: path === 'status' ? 12000 : 35000
       });
       completed(result);
     } catch (error) {
@@ -32,6 +37,8 @@ export function connectRegistration({ request, navigate, notify }) {
         navigate('register');
       } else if (error.status === 429) {
         notify('محاولات كتير. استنى شوية واطلب كود جديد.', 'error');
+      } else if (error.status === 409) {
+        notify(error.detail || 'طلب التسجيل اتغيّر. تابع الطلب أو حاول مرة تانية.', 'error');
       } else if ([400, 401, 422].includes(error.status)) {
         notify(path === 'verify' ? 'كود التأكيد مش صحيح' : 'راجع البيانات المدخلة', 'error');
       } else {
@@ -58,10 +65,10 @@ export function connectRegistration({ request, navigate, notify }) {
       return;
     }
     return submit('registerSubmitBtn', 'start', { email, full_name: fullName, phone, password }, result => {
-      remember({ token: result.request_token, email, status: 'unverified' });
+      remember({ token: result.request_token, email, status: result.status || 'unverified' });
       el('regPassword').value = '';
       el('regPasswordConfirm').value = '';
-      document.querySelectorAll('.otp-box').forEach(input => { input.value = ''; });
+      clearCode();
       resume();
       document.querySelector('.otp-box').focus();
     });
@@ -74,10 +81,16 @@ export function connectRegistration({ request, navigate, notify }) {
       return;
     }
     const current = registration;
+    if (!current || !codeStages.has(current.status)) return;
     return submit('verifyOtpBtn', 'verify', { request_token: current.token, code }, result => {
       if (registration !== current) return;
       remember({ ...current, status: result.status });
+      if (result.status === 'verify_new_email') {
+        clearCode();
+        notify('تم تأكيد الإيميل القديم. ادخل الكود اللي اتبعت للإيميل الجديد.', 'success');
+      }
       resume();
+      if (result.status === 'verify_new_email') document.querySelector('.otp-box').focus();
     });
   }
 
@@ -86,6 +99,7 @@ export function connectRegistration({ request, navigate, notify }) {
     if (!current) return;
     return submit('checkApprovalBtn', 'status', { request_token: current.token }, result => {
       if (registration !== current) return;
+      if (current.status !== result.status) clearCode();
       remember({ ...current, status: result.status });
       resume();
     });
@@ -93,8 +107,10 @@ export function connectRegistration({ request, navigate, notify }) {
 
   function resume() {
     if (!registration) return;
-    if (registration.status === 'unverified') {
-      el('otpTargetPhone').textContent = registration.email;
+    if (codeStages.has(registration.status)) {
+      el('otpTargetPhone').textContent = registration.status === 'verify_old_email'
+        ? 'أدخل الكود المرسل للإيميل القديم'
+        : registration.email;
       el('regEmail').value = registration.email;
       navigate('otp');
       return;
@@ -102,7 +118,8 @@ export function connectRegistration({ request, navigate, notify }) {
     const copy = {
       pending: ['طلبك قيد المراجعة', 'تم تأكيد بريدك وإرسال الطلب للإدارة.'],
       approved: ['تم إنشاء حسابك', 'تقدر تدخل بالإيميل وكلمة المرور اللي اخترتها.'],
-      rejected: ['الطلب اترفض', 'تواصل مع إدارة المطعم لو محتاج تعرف تفاصيل القرار.']
+      rejected: ['الطلب اترفض', 'تواصل مع إدارة المطعم لو محتاج تعرف تفاصيل القرار.'],
+      superseded: ['الطلب ده اتقفل', 'تابع آخر طلب تسجيل أو تواصل مع إدارة المطعم.']
     };
     const [heading, text] = copy[registration.status] || copy.pending;
     el('pendingHeading').textContent = heading;
@@ -117,14 +134,14 @@ export function connectRegistration({ request, navigate, notify }) {
     follow.hidden = !registration;
     follow.addEventListener('click', () => {
       resume();
-      if (registration.status === 'pending') status();
+      if (registration.status === 'pending' || codeStages.has(registration.status)) status();
     });
     el('registerSubmitBtn').querySelector('span:last-child').textContent = 'إرسال كود التأكيد';
   }
 
   function allows(target) {
-    return target === 'register' || (target === 'otp' && registration?.status === 'unverified') ||
-      (target === 'pending' && registration && registration.status !== 'unverified');
+    return target === 'register' || (target === 'otp' && codeStages.has(registration?.status)) ||
+      (target === 'pending' && registration && !codeStages.has(registration.status));
   }
 
   return { boot, start, verify, status, allows };

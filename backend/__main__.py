@@ -23,7 +23,7 @@ def main() -> None:
     assignment.add_argument("username")
     assignment.add_argument("file", type=Path)
     commands.add_parser("migrate-registration", aliases=["migrate-delivery"],
-                        help="Initialize registration and captain tables in DELIVERY_DATABASE_URL")
+                        help="Initialize registration and captain tables in the delivery PostgreSQL database")
     args = parser.parse_args()
     path = database_path()
 
@@ -31,7 +31,7 @@ def main() -> None:
         if args.command in {"migrate-registration", "migrate-delivery"}:
             engine = registration_engine()
             if engine is None:
-                parser.error("DELIVERY_DATABASE_URL is required")
+                parser.error("DATABASE_URL (or DELIVERY_DATABASE_URL) is required")
             try:
                 with engine.begin() as connection_for_migration:
                     metadata.create_all(connection_for_migration)
