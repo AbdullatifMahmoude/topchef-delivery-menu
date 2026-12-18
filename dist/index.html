@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700;800;900&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
   
-  <script type="module" crossorigin src="/assets/index-xz5A6Clo.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-CXTu2GRU.css">
+  <script type="module" crossorigin src="/assets/index-B07duSRW.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-DmRPOG6c.css">
 </head>
 <body>
 
@@ -21,31 +21,30 @@
     <div class="mobile-frame">
       <div class="device-notch"></div>
 
-      <!-- Minimalist Adaptive Splash / Launch Screen (Adapts to Light / Dark Theme) -->
-      <div class="app-splash-screen" id="appSplashScreen">
-        <div></div>
-
+      <!-- Splash / Launch Screen -->
+      <div class="app-splash-screen is-playing" id="appSplashScreen">
         <div class="splash-center">
-          <div class="splash-logo-container">
+          <div class="splash-logo-wrap">
             <img class="splash-logo-img" src="/assets/logo-fo4AoH09.png" alt="شعار مطعم توب شيف">
           </div>
           <h1 class="splash-title">توب شيف كابتن</h1>
         </div>
 
-        <div class="splash-footer">
-          <div class="splash-moto-stage" aria-hidden="true">
-            <svg class="splash-moto-svg" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <!-- Minimal Delivery Box -->
-              <rect x="38" y="8" width="16" height="13" rx="3" fill="var(--primary)"/>
-              <!-- Clean Scooter Silhouette -->
-              <path d="M16 29H39C42 29 44 27 45 24H52" stroke="var(--text-primary)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M16 29L22 14H27" stroke="var(--text-primary)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M29 22H42" stroke="var(--text-primary)" stroke-width="2.6" stroke-linecap="round"/>
-              <!-- Hollow Wheels -->
-              <circle cx="15" cy="30" r="6" fill="var(--splash-bg)" stroke="var(--text-primary)" stroke-width="2.8"/>
-              <circle cx="48" cy="30" r="6" fill="var(--splash-bg)" stroke="var(--text-primary)" stroke-width="2.8"/>
-            </svg>
-            <div class="splash-road-line"></div>
+        <div class="splash-route-sheet">
+          <div class="splash-route-stage" aria-hidden="true">
+            <div class="splash-endpoint splash-endpoint-start">
+              <span class="material-symbols-outlined">storefront</span>
+            </div>
+            <div class="splash-route-road">
+              <div class="splash-road-dashes"></div>
+              <div class="splash-road-trail"></div>
+              <div class="splash-rider">
+                <span class="material-symbols-outlined">delivery_dining</span>
+              </div>
+            </div>
+            <div class="splash-endpoint splash-endpoint-end">
+              <span class="material-symbols-outlined">location_on</span>
+            </div>
           </div>
           <div class="splash-status-text" id="splashStatusText">جاري الاتصال بالنظام...</div>
         </div>
@@ -55,7 +54,7 @@
       <header class="app-header">
         <div class="header-right">
           <div class="avatar-wrapper" onclick="navigateTo('profile')" style="cursor: pointer;">
-            <img class="avatar-img" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80" alt="كابتن أحمد">
+            <img class="avatar-img" src="/assets/logo-fo4AoH09.png" alt="صورة الكابتن">
             <span class="status-dot" id="statusDot"></span>
           </div>
           <div class="captain-info-col">
@@ -142,7 +141,10 @@
         <section class="app-view" id="view-trip">
           <div class="view-sub-header">
             <div style="display: flex; align-items: center; gap: 10px;">
-              <button class="back-btn" onclick="navigateTo('home')" title="الرجوع للرئيسية">
+              <button class="back-btn demo-only" onclick="navigateTo('home')" title="الرجوع للرئيسية">
+                <span class="material-symbols-outlined text-[20px]">chevron_right</span>
+              </button>
+              <button class="back-btn connected-only" id="connectedTripBack" type="button" title="الرجوع للطلب">
                 <span class="material-symbols-outlined text-[20px]">chevron_right</span>
               </button>
               <div class="view-sub-title">مسار الرحلة والملاحة</div>
@@ -161,10 +163,13 @@
                 <div class="eta-sub" id="mapEtaSub">٨٥٠ متر • حي الجامعة</div>
               </div>
               <div class="map-floating-actions">
-                <button type="button" class="map-fab-recenter" onclick="recenterDeliveryMap()" title="توسيط المسار">
+                <button type="button" class="map-fab-recenter demo-only" onclick="recenterDeliveryMap()" title="توسيط المسار">
                   <span class="material-symbols-outlined text-[18px]">my_location</span>
                 </button>
-                <a id="openGoogleMapsLink" href="https://www.google.com/maps/dir/?api=1&destination=30.5865,31.4839" target="_blank" rel="noopener" class="map-gmaps-btn">
+                <button type="button" class="map-fab-recenter connected-only" id="connectedMapRecenter" title="توسيط الخريطة على موقعك">
+                  <span class="material-symbols-outlined text-[18px]">my_location</span>
+                </button>
+                <a id="openGoogleMapsLink" href="https://www.google.com/maps/dir/?api=1&destination=30.5865,31.4839" target="_blank" rel="noopener noreferrer" class="map-gmaps-btn">
                   <span class="material-symbols-outlined text-[16px]">near_me</span>
                   <span>جوجل ماب</span>
                 </a>
@@ -172,8 +177,15 @@
             </div>
           </div>
 
-          <div class="trip-dark-sheet">
+          <form id="connectedDestinationForm" class="details-customer-card connected-only">
+            <label for="connectedDestination">إحداثيات عنوان العميل</label>
+            <input id="connectedDestination" class="form-input" type="text" dir="ltr" placeholder="30.5865, 31.4839" maxlength="100" required>
+            <button class="btn-secondary" type="submit">حفظ نقطة التسليم</button>
+          </form>
+
+          <div class="trip-dark-sheet demo-only">
             <div class="trip-sheet-handle"></div>
+            <div id="tripCustomerBar"></div>
             <div id="tripStageBar"></div>
             <div class="stops-card" id="tripStopsList"></div>
             <div id="tripNoteBox"></div>
@@ -350,11 +362,21 @@
         <section class="app-view" id="view-profile">
           <div class="profile-card">
             <div class="avatar-wrapper">
-              <img class="avatar-img" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80" alt="كابتن أحمد">
+              <img class="avatar-img" src="/assets/logo-fo4AoH09.png" alt="صورة الكابتن">
             </div>
             <div class="profile-name">كابتن أحمد عبد الحميد</div>
             <div class="profile-branch">فرع الزقازيق الرئيسي</div>
           </div>
+          <form id="connectedProfileForm" class="details-customer-card connected-only" hidden>
+            <label for="connectedProfileName">الاسم في تطبيق الدليفري</label>
+            <input id="connectedProfileName" class="form-input" maxlength="100" autocomplete="nickname">
+            <label for="connectedProfileVehicle">وسيلة التوصيل</label>
+            <input id="connectedProfileVehicle" class="form-input" maxlength="100">
+            <label for="connectedProfilePhoto">الصورة الشخصية</label>
+            <input id="connectedProfilePhoto" class="form-input" type="file" accept="image/jpeg,image/png,image/webp">
+            <button class="btn-primary" type="submit">حفظ البيانات</button>
+            <button id="connectedRemovePhoto" class="btn-secondary" type="button" hidden>إزالة الصورة</button>
+          </form>
 
           <!-- Custody Card Link -->
           <div class="custody-card" onclick="navigateTo('finances')" style="cursor: pointer;">
@@ -380,11 +402,16 @@
         <!-- VIEW 7: AUTH & LOGIN (تسجيل الدخول)                     -->
         <!-- ======================================================= -->
         <section class="app-view" id="view-auth">
-          <div class="auth-box auth-screen-centered">
-            <div class="auth-logo-ring">
-              <img src="/assets/logo-fo4AoH09.png" alt="لوجو مطعم توب شيف" class="auth-logo-img">
+          <div class="auth-split-shell">
+            <div class="auth-brand-top">
+              <div class="auth-logo-ring">
+                <img src="/assets/logo-fo4AoH09.png" alt="لوجو مطعم توب شيف" class="auth-logo-img">
+              </div>
+              <h1 class="auth-heading">توب شيف كابتن</h1>
             </div>
-            <h1 class="auth-heading" style="margin-bottom: 26px;">توب شيف كابتن</h1>
+
+            <div class="auth-dark-sheet">
+              <div class="trip-sheet-handle"></div>
 
             <div class="form-group">
               <label class="form-label" for="loginUsername">الإيميل أو اسم المستخدم</label>
@@ -447,9 +474,9 @@
               </div>
             </div>
 
-            <button class="btn-primary" id="loginSubmitBtn" onclick="handleLogin()" style="margin-top: 8px;">
-              <span class="material-symbols-outlined">login</span>
+            <button class="btn-primary has-arrow" id="loginSubmitBtn" onclick="handleLogin()" style="margin-top: 8px;">
               <span>تسجيل الدخول</span>
+              <span class="btn-arrow-circle"><span class="material-symbols-outlined">arrow_back</span></span>
             </button>
 
             <div class="connected-only" style="width: 100%; margin-top: 10px;">
@@ -465,6 +492,7 @@
               <span>كابتن جديد؟</span>
               <button type="button" class="auth-register-link" onclick="navigateTo('register')">سجّل الآن</button>
             </div>
+            </div>
           </div>
         </section>
 
@@ -473,9 +501,16 @@
         <!-- VIEW 8: REGISTER (تسجيل كابتن جديد)                     -->
         <!-- ======================================================= -->
         <section class="app-view" id="view-register">
-          <div class="auth-box">
-            <img src="/assets/logo-fo4AoH09.png" alt="لوجو مطعم توب شيف" style="width: 78px; height: 78px; border-radius: 50%; box-shadow: 0 4px 20px rgba(214, 35, 39, 0.25); margin-bottom: 12px; background: #ffffff;">
-            <h1 class="auth-heading">تسجيل كابتن جديد</h1>
+          <div class="auth-split-shell">
+            <div class="auth-brand-top">
+              <div class="auth-logo-ring">
+                <img src="/assets/logo-fo4AoH09.png" alt="لوجو مطعم توب شيف" class="auth-logo-img">
+              </div>
+              <h1 class="auth-heading">تسجيل كابتن جديد</h1>
+            </div>
+
+            <div class="auth-dark-sheet">
+              <div class="trip-sheet-handle"></div>
 
             <div class="form-group connected-only">
               <label class="form-label" for="regEmail">البريد الإلكتروني</label>
@@ -483,8 +518,22 @@
             </div>
             <div class="form-group connected-only">
               <label class="form-label" for="regPassword">كلمة المرور</label>
-              <input type="password" id="regPassword" class="form-input" autocomplete="new-password" minlength="6" maxlength="72">
+              <div class="input-icon-wrap">
+                <input type="password" id="regPassword" class="form-input form-input-with-trailing" autocomplete="new-password" minlength="6" maxlength="72" placeholder="••••••••">
+                <button type="button" class="input-trailing-btn" onclick="togglePasswordVisibility('regPassword', this)" aria-label="إظهار أو إخفاء كلمة المرور">
+                  <span class="material-symbols-outlined">visibility</span>
+                </button>
+              </div>
               <small>٦ حروف إنجليزية أو أرقام على الأقل</small>
+            </div>
+            <div class="form-group connected-only">
+              <label class="form-label" for="regPasswordConfirm">تأكيد كلمة المرور</label>
+              <div class="input-icon-wrap">
+                <input type="password" id="regPasswordConfirm" class="form-input form-input-with-trailing" autocomplete="new-password" minlength="6" maxlength="72" placeholder="••••••••">
+                <button type="button" class="input-trailing-btn" onclick="togglePasswordVisibility('regPasswordConfirm', this)" aria-label="إظهار أو إخفاء تأكيد كلمة المرور">
+                  <span class="material-symbols-outlined">visibility</span>
+                </button>
+              </div>
             </div>
 
             <div class="form-group">
@@ -595,8 +644,10 @@
               </button>
             </div>
 
-            <div style="text-align: center; margin-top: 20px;">
-              <a href="javascript:void(0)" onclick="navigateTo('auth')" style="font-size: 13px; font-weight: 700; color: var(--text-muted); text-decoration: none;">لديك حساب بالفعل؟ تسجيل الدخول</a>
+            <div class="auth-footer-link" style="margin-top: 18px;">
+              <span>لديك حساب؟</span>
+              <button type="button" class="auth-register-link" onclick="navigateTo('auth')">تسجيل الدخول</button>
+            </div>
             </div>
           </div>
         </section>
@@ -606,15 +657,17 @@
         <!-- VIEW 9: OTP VERIFICATION (كود التحقق)                  -->
         <!-- ======================================================= -->
         <section class="app-view" id="view-otp">
-          <div class="auth-box">
-            <div class="auth-brand-logo" style="background-color: var(--price-gold-bg); color: #986300;">
-              <span class="material-symbols-outlined text-[32px]">verified_user</span>
+          <div class="auth-split-shell">
+            <div class="auth-brand-top">
+              <div class="auth-brand-logo" style="background-color: var(--price-gold-bg); color: #986300; margin-bottom: 10px;">
+                <span class="material-symbols-outlined text-[30px]">verified_user</span>
+              </div>
+              <h1 class="auth-heading">رمز التحقق</h1>
+              <strong id="otpTargetPhone" style="color: var(--text-secondary); font-size: 13px; direction: ltr; display: inline-block; margin-top: 6px;">01012345678</strong>
             </div>
-            <h1 class="auth-heading">رمز التحقق السداسي</h1>
-            <p class="auth-subheading">
-              أدخل كود التحقق المرسل إلى: <br>
-              <strong id="otpTargetPhone" style="color: var(--text-primary); direction: ltr; display: inline-block;">01012345678</strong>
-            </p>
+
+            <div class="auth-dark-sheet">
+              <div class="trip-sheet-handle"></div>
 
             <div class="otp-container">
               <input type="text" maxlength="1" class="otp-box" inputmode="numeric" value="">
@@ -632,15 +685,16 @@
             </div>
 
             <div class="btn-center-wrapper">
-              <button class="btn-primary" id="verifyOtpBtn" onclick="handleOtpVerify()">
-                <span class="material-symbols-outlined">verified</span>
-                <span>تأكيد الرمز وإرسال الطلب للأدمن</span>
+              <button class="btn-primary has-arrow" id="verifyOtpBtn" onclick="handleOtpVerify()">
+                <span>تأكيد الرمز</span>
+                <span class="btn-arrow-circle"><span class="material-symbols-outlined">arrow_back</span></span>
               </button>
             </div>
 
-            <div style="text-align: center; margin-top: 18px;">
-              <a class="demo-only" href="javascript:void(0)" onclick="navigateTo('auth')" style="font-size: 13px; font-weight: 700; color: var(--text-muted); text-decoration: none;">تغيير رقم الموبايل</a>
-              <button class="card-link-btn connected-only" type="button" onclick="navigateTo('register')">تعديل البريد أو طلب كود جديد</button>
+            <div class="auth-footer-link" style="margin-top: 18px;">
+              <a class="demo-only auth-register-link" href="javascript:void(0)" onclick="navigateTo('auth')" style="text-decoration: none;">تغيير رقم الموبايل</a>
+              <button class="auth-register-link connected-only" type="button" onclick="navigateTo('register')">تعديل البريد</button>
+            </div>
             </div>
           </div>
         </section>
@@ -650,12 +704,17 @@
         <!-- VIEW 10: PENDING ADMIN APPROVAL (قيد مراجعة الأدمن)       -->
         <!-- ======================================================= -->
         <section class="app-view" id="view-pending">
-          <div class="auth-box">
-            <div class="auth-brand-logo" id="pendingStatusIconBox" style="background-color: var(--price-gold-bg); color: var(--price-gold-text);">
-              <span class="material-symbols-outlined text-[34px]" id="pendingStatusIcon">hourglass_top</span>
+          <div class="auth-split-shell">
+            <div class="auth-brand-top">
+              <div class="auth-brand-logo" id="pendingStatusIconBox" style="background-color: var(--price-gold-bg); color: var(--price-gold-text); margin-bottom: 10px;">
+                <span class="material-symbols-outlined text-[32px]" id="pendingStatusIcon">hourglass_top</span>
+              </div>
+              <h1 class="auth-heading" id="pendingHeading">حسابك قيد المراجعة</h1>
+              <p class="auth-subheading" id="pendingSubheading" style="color: var(--text-secondary); margin: 4px 0 0;"></p>
             </div>
-            <h1 class="auth-heading" id="pendingHeading">حسابك قيد المراجعة</h1>
-            <p class="auth-subheading" id="pendingSubheading">تم إرسال بياناتك بنجاح إلى إدارة المطعم لتفعيل الحساب</p>
+
+            <div class="auth-dark-sheet">
+              <div class="trip-sheet-handle"></div>
 
             <div class="card demo-only" style="width: 100%; margin-bottom: 16px;">
               <div style="font-size: 13px; font-weight: 800; color: var(--text-primary); margin-bottom: 10px;">ملخص البيانات المرسلة</div>
@@ -678,17 +737,18 @@
             </div>
 
             <div class="btn-center-wrapper" style="flex-direction: column; gap: 10px;">
-              <button class="btn-primary" id="checkApprovalBtn" onclick="checkAccountStatus()">
-                <span class="material-symbols-outlined">refresh</span>
-                <span>تحديث حالة الحساب</span>
+              <button class="btn-primary has-arrow" id="checkApprovalBtn" onclick="checkAccountStatus()">
+                <span>تحديث الحالة</span>
+                <span class="btn-arrow-circle"><span class="material-symbols-outlined">refresh</span></span>
               </button>
               <a href="tel:0100998877" class="btn-secondary demo-only">
                 <span class="material-symbols-outlined">call</span>
-                <span>التواصل مع إدارة الفرع</span>
+                <span>التواصل مع الإدارة</span>
               </a>
-              <button class="card-link-btn" onclick="navigateTo('auth')" style="margin-top: 4px;">
-                <span>العودة لشاشة تسجيل الدخول</span>
+              <button class="auth-register-link" onclick="navigateTo('auth')" style="margin-top: 8px;">
+                <span>العودة لتسجيل الدخول</span>
               </button>
+            </div>
             </div>
           </div>
         </section>

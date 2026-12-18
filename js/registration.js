@@ -47,14 +47,20 @@ export function connectRegistration({ request, navigate, notify }) {
     const fullName = el('regFullName').value.trim();
     const phone = el('regPhone').value.trim();
     const password = el('regPassword').value;
+    const passwordConfirm = el('regPasswordConfirm').value;
     if (!email || !el('regEmail').checkValidity() || fullName.length < 2 ||
         !/^01[0125][0-9]{8}$/.test(phone) || !/^[A-Za-z0-9]{6,72}$/.test(password)) {
       notify('راجع الإيميل والاسم ورقم الموبايل وكلمة المرور', 'error');
       return;
     }
+    if (password !== passwordConfirm) {
+      notify('كلمتا المرور غير متطابقتين', 'error');
+      return;
+    }
     return submit('registerSubmitBtn', 'start', { email, full_name: fullName, phone, password }, result => {
       remember({ token: result.request_token, email, status: 'unverified' });
       el('regPassword').value = '';
+      el('regPasswordConfirm').value = '';
       document.querySelectorAll('.otp-box').forEach(input => { input.value = ''; });
       resume();
       document.querySelector('.otp-box').focus();

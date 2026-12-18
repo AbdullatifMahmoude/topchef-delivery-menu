@@ -73,5 +73,7 @@ $env:DELIVERY_RESTAURANT_URL = "http://127.0.0.1:8000"
 - **تطبيق الدليفري:** [اضغط هنا للمعاينة](https://abdullatifmahmoude.github.io/topchef-delivery-menu/)
 - **منيو المطعم:** [اضغط هنا للمعاينة](https://abdullatifmahmoude.github.io/topchef-delivery-menu/menu/)
 
+تتبع طلبات FastAPI بيستخدم `LOGFIRE_TOKEN`. لو مشروع Logfire متوصل بالفعل بتطبيق الدليفري على FastAPI Cloud، استخدم التوكن اللي التكامل حاطّه للتطبيق. اسم الخدمة الافتراضي `topchef-delivery`، و`LOGFIRE_SERVICE_NAME` و`LOGFIRE_ENVIRONMENT` و`LOGFIRE_TRACE_SAMPLE_RATE` اختياريين. رفع صور الأكل يتبع إعداد Cloudinary على السيستم الرئيسي. صورة الكابتن محفوظة في PostgreSQL الخاص بالدليفري.
+
 ---
 Developed for **Top Chef Restaurant** by **Abdullatif Mahmoud**.

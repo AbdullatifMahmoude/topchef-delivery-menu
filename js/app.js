@@ -310,6 +310,9 @@ function triggerAppSplash(onComplete) {
   applyTheme(savedTheme);
 
   splash.classList.remove('fade-out');
+  splash.classList.remove('is-playing');
+  void splash.offsetWidth;
+  splash.classList.add('is-playing');
   if (status) status.textContent = 'جاري الاتصال بالنظام...';
 
   setTimeout(() => {
@@ -317,6 +320,12 @@ function triggerAppSplash(onComplete) {
   }, 900);
 
   setTimeout(() => {
+    const activeSheet = document.querySelector('.app-view.active .auth-dark-sheet');
+    if (activeSheet) {
+      activeSheet.classList.remove('sheet-rise-in');
+      void activeSheet.offsetWidth;
+      activeSheet.classList.add('sheet-rise-in');
+    }
     splash.classList.add('fade-out');
     if (typeof onComplete === 'function') onComplete();
   }, 1750);
@@ -473,6 +482,7 @@ function renderHomeOrderCard() {
 
 function renderTripStops() {
   const stopTag = document.getElementById('tripStopTag');
+  const customerBar = document.getElementById('tripCustomerBar');
   const stageBar = document.getElementById('tripStageBar');
   const stopsList = document.getElementById('tripStopsList');
   const noteBox = document.getElementById('tripNoteBox');
@@ -483,6 +493,26 @@ function renderTripStops() {
     stopTag.textContent = current
       ? `المحطة ${formatNum(current.stopNumber)} من ${formatNum(current.totalStops)}`
       : 'لا توجد محطات نشطة';
+  }
+
+  if (customerBar) {
+    customerBar.innerHTML = current
+      ? `
+        <div class="trip-customer-bar">
+          <div class="trip-customer-meta">
+            <div class="trip-customer-avatar">
+              <span class="material-symbols-outlined text-[20px]">person</span>
+            </div>
+            <div>
+              <div class="trip-customer-name">${current.customerName}</div>
+              <div class="trip-customer-area">${current.areaTitle}</div>
+            </div>
+          </div>
+          <a href="tel:${current.customerPhone}" class="trip-call-btn" aria-label="اتصال" title="اتصال">
+            <span class="material-symbols-outlined text-[19px]">call</span>
+          </a>
+        </div>`
+      : '';
   }
 
   if (stageBar) {

@@ -24,6 +24,7 @@ from .assignments import (
     utc_now,
 )
 from .captain_data import CaptainProfile, Destination, get_destination, get_profile, save_destination, save_profile
+from .logfire_setup import configure_logfire
 from .registration import registration_engine, registration_router
 from .restaurant import Restaurant, restaurant_order_id, restaurant_url
 from .store import connection, database_path, initialize, password_matches, token_hash
@@ -390,6 +391,7 @@ def create_app(
     web_dir = os.getenv("DELIVERY_WEB_DIR") or (str(default_web_dir) if default_web_dir else None)
     if web_dir:
         app.mount("/", StaticFiles(directory=web_dir, html=True), name="delivery-web")
+    configure_logfire(app)
     return app
 
 
