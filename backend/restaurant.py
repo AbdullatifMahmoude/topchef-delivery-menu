@@ -19,7 +19,9 @@ class Restaurant:
         self.client = client
 
     def request(self, method: str, path: str, token: str | None = None, **kwargs):
-        headers = {"Authorization": f"Bearer {token}"} if token else None
+        headers = kwargs.pop("headers", {})
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
         try:
             response = self.client.request(method, path, headers=headers, **kwargs)
         except httpx.TimeoutException as exc:
@@ -50,7 +52,6 @@ class Restaurant:
         token = data.get("access_token")
         if not isinstance(token, str) or not token:
             raise HTTPException(502, "Invalid restaurant sign-in response")
-        self.profile(token)
         return {"access_token": token, "token_type": "bearer"}
 
     def profile(self, token: str) -> dict:

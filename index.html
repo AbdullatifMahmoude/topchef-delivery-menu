@@ -33,55 +33,18 @@
 
         <div class="splash-footer">
           <div class="splash-moto-stage" aria-hidden="true">
-            <svg class="splash-moto-svg" viewBox="0 0 110 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <!-- Speed lines behind rider -->
-              <line class="moto-speed-line line-1" x1="88" y1="22" x2="106" y2="22" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round"/>
-              <line class="moto-speed-line line-2" x1="92" y1="30" x2="108" y2="30" stroke="var(--text-muted)" stroke-width="1.8" stroke-linecap="round"/>
-              <line class="moto-speed-line line-3" x1="85" y1="38" x2="102" y2="38" stroke="var(--primary)" stroke-width="1.8" stroke-linecap="round"/>
-
-              <g class="moto-body">
-                <!-- Delivery Thermal Box (Top Chef Red) -->
-                <rect x="61" y="16" width="22" height="18" rx="4" fill="var(--primary)"/>
-                <path d="M64 21H80" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/>
-                <circle cx="72" cy="27" r="2.2" fill="#ffb800"/>
-
-                <!-- Scooter Rear & Step-through Frame -->
-                <path d="M60 36H83C85.5 36 87 38 86 40.5L83 45H57L60 36Z" fill="var(--text-primary)"/>
-                <path d="M35 45H59L54 35H40L32 23" stroke="var(--text-primary)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-
-                <!-- Seat -->
-                <path d="M47 33H62C63.5 33 64.5 34.5 63.5 36H46C45 34.5 45.5 33 47 33Z" fill="var(--primary)"/>
-
-                <!-- Front Shield & Handlebar + Headlight -->
-                <path d="M26 44L33 22H38L33 44H26Z" fill="var(--primary)"/>
-                <path d="M30 22H36" stroke="var(--text-primary)" stroke-width="3" stroke-linecap="round"/>
-                <circle cx="27" cy="26" r="2.4" fill="#ffb800"/>
-                <path d="M24 25L12 21V31L24 27Z" fill="#ffb800" opacity="0.22"/>
-
-                <!-- Rider Torso, Arm & Helmet -->
-                <path d="M51 33L46 21C45.5 19.5 47 18 48.5 18.5L53 20.5L55 31" stroke="var(--text-primary)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M48 22L36 23" stroke="var(--text-primary)" stroke-width="3.2" stroke-linecap="round"/>
-                <circle cx="46" cy="13" r="5.5" fill="var(--primary)"/>
-                <path d="M41.5 12.5H46.5C47.5 12.5 48 13.5 47.2 14.2H41.5V12.5Z" fill="#ffffff" opacity="0.9"/>
-
-                <!-- Rear Wheel -->
-                <g class="moto-wheel" style="transform-origin: 73px 47px;">
-                  <circle cx="73" cy="47" r="9.5" fill="var(--surface-card)" stroke="var(--text-primary)" stroke-width="3.2"/>
-                  <circle cx="73" cy="47" r="2.5" fill="var(--primary)"/>
-                  <line x1="73" y1="39.5" x2="73" y2="54.5" stroke="var(--text-muted)" stroke-width="1.3"/>
-                  <line x1="65.5" y1="47" x2="80.5" y2="47" stroke="var(--text-muted)" stroke-width="1.3"/>
-                </g>
-
-                <!-- Front Wheel -->
-                <g class="moto-wheel" style="transform-origin: 28px 47px;">
-                  <circle cx="28" cy="47" r="9.5" fill="var(--surface-card)" stroke="var(--text-primary)" stroke-width="3.2"/>
-                  <circle cx="28" cy="47" r="2.5" fill="var(--primary)"/>
-                  <line x1="28" y1="39.5" x2="28" y2="54.5" stroke="var(--text-muted)" stroke-width="1.3"/>
-                  <line x1="20.5" y1="47" x2="35.5" y2="47" stroke="var(--text-muted)" stroke-width="1.3"/>
-                </g>
-              </g>
+            <svg class="splash-moto-svg" viewBox="0 0 64 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Minimal Delivery Box -->
+              <rect x="38" y="8" width="16" height="13" rx="3" fill="var(--primary)"/>
+              <!-- Clean Scooter Silhouette -->
+              <path d="M16 29H39C42 29 44 27 45 24H52" stroke="var(--text-primary)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M16 29L22 14H27" stroke="var(--text-primary)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M29 22H42" stroke="var(--text-primary)" stroke-width="2.6" stroke-linecap="round"/>
+              <!-- Hollow Wheels -->
+              <circle cx="15" cy="30" r="6" fill="var(--splash-bg)" stroke="var(--text-primary)" stroke-width="2.8"/>
+              <circle cx="48" cy="30" r="6" fill="var(--splash-bg)" stroke="var(--text-primary)" stroke-width="2.8"/>
             </svg>
-            <div class="splash-road-surface"></div>
+            <div class="splash-road-line"></div>
           </div>
           <div class="splash-status-text" id="splashStatusText">جاري الاتصال بالنظام...</div>
         </div>
@@ -91,7 +54,7 @@
       <header class="app-header">
         <div class="header-right">
           <div class="avatar-wrapper" onclick="navigateTo('profile')" style="cursor: pointer;">
-            <img class="avatar-img" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80" alt="كابتن أحمد">
+            <img class="avatar-img" src="assets/logo.png" alt="صورة الكابتن">
             <span class="status-dot" id="statusDot"></span>
           </div>
           <div class="captain-info-col">
@@ -178,7 +141,10 @@
         <section class="app-view" id="view-trip">
           <div class="view-sub-header">
             <div style="display: flex; align-items: center; gap: 10px;">
-              <button class="back-btn" onclick="navigateTo('home')" title="الرجوع للرئيسية">
+              <button class="back-btn demo-only" onclick="navigateTo('home')" title="الرجوع للرئيسية">
+                <span class="material-symbols-outlined text-[20px]">chevron_right</span>
+              </button>
+              <button class="back-btn connected-only" id="connectedTripBack" type="button" title="الرجوع للطلب">
                 <span class="material-symbols-outlined text-[20px]">chevron_right</span>
               </button>
               <div class="view-sub-title">مسار الرحلة والملاحة</div>
@@ -186,40 +152,51 @@
             <div class="order-tag" id="tripStopTag"></div>
           </div>
 
-          <!-- Clean Interactive Leaflet Delivery Map -->
+          <!-- Split Interactive Leaflet Map + Curved Charcoal Sheet -->
           <div class="map-box">
             <div id="deliveryMap" class="leaflet-map-canvas"></div>
 
-            <!-- Minimal Floating Re-center Button -->
-            <button type="button" class="map-fab-recenter" onclick="recenterDeliveryMap()" title="توسيط المسار">
-              <span class="material-symbols-outlined text-[19px]">my_location</span>
-            </button>
-
-            <!-- Minimal Floating ETA + Google Maps Action Bar -->
-            <div class="map-eta-chip">
+            <!-- Floating ETA Card (Reference Style) -->
+            <div class="map-floating-card">
               <div class="eta-content-left">
                 <div class="eta-main" id="mapEtaMain">١٤ دقيقة</div>
                 <div class="eta-sub" id="mapEtaSub">٨٥٠ متر • حي الجامعة</div>
               </div>
-              <a id="openGoogleMapsLink" href="https://www.google.com/maps/dir/?api=1&destination=30.5865,31.4839" target="_blank" rel="noopener" class="map-gmaps-btn">
-                <span class="material-symbols-outlined text-[16px]">near_me</span>
-                <span>جوجل ماب</span>
-              </a>
+              <div class="map-floating-actions">
+                <button type="button" class="map-fab-recenter demo-only" onclick="recenterDeliveryMap()" title="توسيط المسار">
+                  <span class="material-symbols-outlined text-[18px]">my_location</span>
+                </button>
+                <button type="button" class="map-fab-recenter connected-only" id="connectedMapRecenter" title="توسيط الخريطة على موقعك">
+                  <span class="material-symbols-outlined text-[18px]">my_location</span>
+                </button>
+                <a id="openGoogleMapsLink" href="https://www.google.com/maps/dir/?api=1&destination=30.5865,31.4839" target="_blank" rel="noopener noreferrer" class="map-gmaps-btn">
+                  <span class="material-symbols-outlined text-[16px]">near_me</span>
+                  <span>جوجل ماب</span>
+                </a>
+              </div>
             </div>
           </div>
 
-          <!-- Clean Stops List with Visual Timeline (rendered from state.orders) -->
-          <div class="stops-card" id="tripStopsList"></div>
+          <form id="connectedDestinationForm" class="details-customer-card connected-only">
+            <label for="connectedDestination">إحداثيات عنوان العميل</label>
+            <input id="connectedDestination" class="form-input" type="text" dir="ltr" placeholder="30.5865, 31.4839" maxlength="100" required>
+            <button class="btn-secondary" type="submit">حفظ نقطة التسليم</button>
+          </form>
 
-          <!-- Current order note (rendered) -->
-          <div id="tripNoteBox"></div>
-
-          <!-- Arrived CTA -->
-          <div class="btn-center-wrapper" id="arrivedBtnWrapper">
-            <button class="btn-primary" id="arrivedAtCustomerBtn">
-              <span class="material-symbols-outlined">location_on</span>
-              <span>وصلت لموقع العميل</span>
-            </button>
+          <div class="trip-dark-sheet demo-only">
+            <div class="trip-sheet-handle"></div>
+            <div id="tripStageBar"></div>
+            <div class="stops-card" id="tripStopsList"></div>
+            <div id="tripNoteBox"></div>
+            <div class="btn-center-wrapper" id="arrivedBtnWrapper">
+              <button class="btn-primary has-arrow" id="arrivedAtCustomerBtn">
+                <span style="display: inline-flex; align-items: center; gap: 8px;">
+                  <span class="material-symbols-outlined">location_on</span>
+                  <span>وصلت لموقع العميل</span>
+                </span>
+                <span class="btn-arrow-circle"><span class="material-symbols-outlined">chevron_left</span></span>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -384,11 +361,21 @@
         <section class="app-view" id="view-profile">
           <div class="profile-card">
             <div class="avatar-wrapper">
-              <img class="avatar-img" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80" alt="كابتن أحمد">
+              <img class="avatar-img" src="assets/logo.png" alt="صورة الكابتن">
             </div>
             <div class="profile-name">كابتن أحمد عبد الحميد</div>
             <div class="profile-branch">فرع الزقازيق الرئيسي</div>
           </div>
+          <form id="connectedProfileForm" class="details-customer-card connected-only" hidden>
+            <label for="connectedProfileName">الاسم في تطبيق الدليفري</label>
+            <input id="connectedProfileName" class="form-input" maxlength="100" autocomplete="nickname">
+            <label for="connectedProfileVehicle">وسيلة التوصيل</label>
+            <input id="connectedProfileVehicle" class="form-input" maxlength="100">
+            <label for="connectedProfilePhoto">الصورة الشخصية</label>
+            <input id="connectedProfilePhoto" class="form-input" type="file" accept="image/jpeg,image/png,image/webp">
+            <button class="btn-primary" type="submit">حفظ البيانات</button>
+            <button id="connectedRemovePhoto" class="btn-secondary" type="button" hidden>إزالة الصورة</button>
+          </form>
 
           <!-- Custody Card Link -->
           <div class="custody-card" onclick="navigateTo('finances')" style="cursor: pointer;">

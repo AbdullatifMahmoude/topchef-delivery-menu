@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from sqlalchemy.engine import Engine
 
 from .assignments import (
     ORDER_FIELDS,
@@ -22,6 +23,8 @@ from .assignments import (
     order_response,
     utc_now,
 )
+from .captain_data import CaptainProfile, Destination, get_destination, get_profile, save_destination, save_profile
+from .registration import registration_engine, registration_router
 from .restaurant import Restaurant, restaurant_order_id, restaurant_url
 from .store import connection, database_path, initialize, password_matches, token_hash
 
@@ -68,23 +71,6 @@ class FailedDelivery(AttemptAction):
     reason: Text
 
 
-class RegistrationStart(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    email: str = Field(min_length=3, max_length=200)
-    full_name: str = Field(min_length=2, max_length=200)
-    phone: str = Field(pattern=r"^01[0125][0-9]{8}$")
-    password: str = Field(pattern=r"^[A-Za-z0-9]{6,72}$")
-
-
-class RegistrationToken(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    request_token: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
-
-
-class RegistrationVerify(RegistrationToken):
-    code: str = Field(pattern=r"^[0-9]{6}$")
-
-
 def unauthorized() -> HTTPException:
     return HTTPException(401, "Authentication required or invalid credentials", {"WWW-Authenticate": "Bearer"})
 
@@ -100,10 +86,13 @@ def assigned_order(db, captain_id: int, order_id: str):
     return row
 
 
-def create_app(path: Path | None = None, *, restaurant_base: str | None = None, transport=None) -> FastAPI:
+def create_app(
+    path: Path | None = None, *, restaurant_base: str | None = None, transport=None, registration_db: Engine | None = None,
+) -> FastAPI:
     db_path = path if path is not None else database_path()
     base = restaurant_base if restaurant_base is not None else os.getenv("DELIVERY_RESTAURANT_URL")
     upstream = Restaurant(httpx.Client(base_url=restaurant_url(base), transport=transport, timeout=8)) if base else None
+    registration_db = registration_db if registration_db is not None else registration_engine()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -113,8 +102,11 @@ def create_app(path: Path | None = None, *, restaurant_base: str | None = None, 
         finally:
             if upstream:
                 upstream.client.close()
+            if registration_db is not None:
+                registration_db.dispose()
 
     app = FastAPI(title="Top Chef Delivery API", version="0.1.0", lifespan=lifespan)
+    app.include_router(registration_router(registration_db, upstream, os.getenv("DELIVERY_REGISTRATION_SECRET", "")))
 
     @app.middleware("http")
     async def prevent_indexing(request, call_next):
@@ -190,30 +182,25 @@ def create_app(path: Path | None = None, *, restaurant_base: str | None = None, 
             db.execute("UPDATE captains SET availability = 'offline' WHERE id = ?", (auth[0],))
             db.execute("DELETE FROM sessions WHERE token_hash = ?", (auth[1],))
 
-    @app.post("/api/v1/registration/start", status_code=201)
-    def registration_start(data: RegistrationStart):
-        if not upstream:
-            raise HTTPException(503, "Restaurant registration is unavailable")
-        return upstream.request("POST", "delivery-registration/start", json=data.model_dump(), timeout=30)
-
-    @app.post("/api/v1/registration/verify")
-    def registration_verify(data: RegistrationVerify):
-        if not upstream:
-            raise HTTPException(503, "Restaurant registration is unavailable")
-        return upstream.request("POST", "delivery-registration/verify", json=data.model_dump())
-
-    @app.post("/api/v1/registration/status")
-    def registration_status(data: RegistrationToken):
-        if not upstream:
-            raise HTTPException(503, "Restaurant registration is unavailable")
-        return upstream.request("POST", "delivery-registration/status", json=data.model_dump())
-
     @app.get("/api/v1/me")
-    def me(current: Annotated[int | str, Depends(captain_id)]):
+    def me(response: Response, current: Annotated[int | str, Depends(captain_id)]):
+        response.headers["Cache-Control"] = "no-store"
         if upstream:
-            return upstream.profile(current)
-        with connection(db_path) as db:
-            return dict(db.execute(f"SELECT {PROFILE_FIELDS} FROM captains WHERE id = ?", (current,)).fetchone())
+            profile = upstream.profile(current)
+        else:
+            with connection(db_path) as db:
+                profile = dict(db.execute(f"SELECT {PROFILE_FIELDS} FROM captains WHERE id = ?", (current,)).fetchone())
+        if registration_db is not None:
+            profile["captain_profile"] = get_profile(registration_db, profile["id"])
+        return profile
+
+    @app.put("/api/v1/me/profile")
+    def edit_profile(data: CaptainProfile, response: Response, current: Annotated[int | str, Depends(captain_id)]):
+        if registration_db is None:
+            raise HTTPException(503, "قاعدة بيانات الدليفري غير متاحة")
+        profile_id = upstream.profile(current)["id"] if upstream else current
+        response.headers["Cache-Control"] = "no-store"
+        return save_profile(registration_db, profile_id, data)
 
     @app.patch("/api/v1/me/availability")
     def availability(data: StatusChange, current: Annotated[int | str, Depends(captain_id)]):
@@ -269,9 +256,34 @@ def create_app(path: Path | None = None, *, restaurant_base: str | None = None, 
     @app.get("/api/v1/orders/{order_id}")
     def order(order_id: str, current: Annotated[int | str, Depends(captain_id)]):
         if upstream:
-            return upstream.request("GET", f"delivery/orders/{restaurant_order_id(order_id)}", current)
-        with connection(db_path) as db:
-            return order_response(assigned_order(db, current, order_id))
+            order_id = str(restaurant_order_id(order_id))
+            result = upstream.request("GET", f"delivery/orders/{order_id}", current)
+            owner = result.get("captain_id")
+        else:
+            with connection(db_path) as db:
+                result = order_response(assigned_order(db, current, order_id))
+            owner = current
+        if registration_db is not None and type(owner) is int and result["status"] == "out_for_delivery":
+            result["destination"] = get_destination(registration_db, owner, order_id, result.get("attempt", 1))
+        return result
+
+    @app.put("/api/v1/orders/{order_id}/destination")
+    def edit_destination(order_id: str, data: Destination, current: Annotated[int | str, Depends(captain_id)]):
+        if registration_db is None:
+            raise HTTPException(503, "قاعدة بيانات الدليفري غير متاحة")
+        if upstream:
+            order_id = str(restaurant_order_id(order_id))
+            result = upstream.request("GET", f"delivery/orders/{order_id}", current)
+            owner = result.get("captain_id")
+            if type(owner) is not int:
+                raise HTTPException(502, "تعذّر تحديد صاحب رحلة التوصيل")
+        else:
+            with connection(db_path) as db:
+                result = order_response(assigned_order(db, current, order_id))
+            owner = current
+        if result["status"] != "out_for_delivery" or result.get("attempt", 1) != data.attempt:
+            raise HTTPException(409, "الطلب مش في مرحلة التوصيل أو المحاولة اتغيّرت")
+        return save_destination(registration_db, owner, order_id, data)
 
     @app.post("/api/v1/orders/{order_id}/pickup")
     def pickup(order_id: str, current: Annotated[int | str, Depends(captain_id)], data: AttemptAction | None = None):

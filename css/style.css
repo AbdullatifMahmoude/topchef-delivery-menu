@@ -10,22 +10,22 @@
   --primary-soft: rgba(214, 35, 39, 0.08);
   --primary-glow: rgba(214, 35, 39, 0.22);
   
-  --charcoal: #191919;
-  --charcoal-card: #222222;
+  --charcoal: #161412;
+  --charcoal-card: #211e1b;
   
   /* Desktop & Frame */
   --desktop-bg: #ece8df;
   --frame-border: #242424;
   --notch-bg: #242424;
   
-  /* Light Theme Surfaces (Clean & Bright) */
-  --surface: #fbf9f5;
+  /* Light Theme Surfaces (Clean & Warm Cream) */
+  --surface: #faf8f4;
   --surface-card: #ffffff;
   --surface-muted: #f4f1ea;
   --surface-alt: #ece8df;
   
-  --header-bg: rgba(251, 249, 245, 0.95);
-  --bottom-nav-bg: rgba(25, 25, 25, 0.94);
+  --header-bg: rgba(250, 248, 244, 0.95);
+  --bottom-nav-bg: rgba(22, 20, 18, 0.95);
   
   --price-gold: #ffb800;
   --price-gold-text: #8a5a00;
@@ -497,17 +497,147 @@ html, body {
   margin-bottom: 14px;
 }
 
-/* Delivery Hero Card */
+/* Split Hero Card (Warm Cream Top + Curved Charcoal Panel) */
 .delivery-hero-card {
   background-color: var(--surface-card);
-  border-radius: var(--radius-xl);
-  padding: 22px;
+  border-radius: 28px;
+  padding: 18px 18px 10px 18px;
   border: 1px solid var(--border);
-  box-shadow: 0 6px 24px -2px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 8px 28px -4px rgba(0, 0, 0, 0.06);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   margin-bottom: 16px;
+}
+
+.hero-dark-panel {
+  background-color: var(--charcoal);
+  color: #ffffff;
+  border-radius: 24px;
+  padding: 16px;
+  margin: 2px -8px 0 -8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.hero-amount-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px;
+}
+
+.hero-amount-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.hero-digital-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-full);
+  background-color: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  color: #7dd3fc;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* Chunky 4-Step Progress Pill (Inspired by Reference Tracking Bar) */
+.stage-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stage-track {
+  position: relative;
+  height: 26px;
+  border-radius: var(--radius-full);
+  background-color: rgba(255, 255, 255, 0.11);
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.stage-fill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  right: 4px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(90deg, var(--price-gold), #f59e0b);
+  transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 1;
+}
+
+.stage-dot {
+  position: relative;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.22);
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.stage-dot.done {
+  background-color: #ffffff;
+  border-color: #ffffff;
+}
+
+.stage-dot.done::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--charcoal);
+}
+
+.stage-dot.current {
+  background-color: #ffffff;
+  border-color: var(--price-gold);
+  box-shadow: 0 0 0 3px rgba(255, 184, 0, 0.28);
+}
+
+.stage-dot.current::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--primary);
+}
+
+.stage-labels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.stage-labels span.done {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.stage-labels span.current {
+  color: var(--price-gold);
+  font-weight: 800;
 }
 
 .card-top-bar {
@@ -520,7 +650,7 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: var(--radius-full);
   background-color: var(--primary-soft);
   color: var(--primary);
@@ -540,7 +670,7 @@ html, body {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-muted);
 }
 
@@ -551,9 +681,9 @@ html, body {
 }
 
 .dest-subtitle {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-muted);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .dest-title {
@@ -573,7 +703,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 12px;
+  padding-top: 10px;
   border-top: 1px solid var(--surface-muted);
 }
 
@@ -584,8 +714,8 @@ html, body {
 }
 
 .customer-avatar {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: var(--radius-full);
   background-color: var(--surface-muted);
   display: flex;
@@ -595,7 +725,7 @@ html, body {
 }
 
 .customer-name {
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -606,21 +736,29 @@ html, body {
 }
 
 .call-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 7px 14px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 14px;
   border-radius: var(--radius-full);
   background-color: var(--success-bg);
   color: var(--success);
   text-decoration: none;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
   transition: all 0.15s ease;
 }
 
+.call-btn.call-btn-circle {
+  width: 40px;
+  padding: 0;
+}
+
 .call-btn:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
   background-color: var(--success);
   color: #ffffff;
 }
@@ -628,8 +766,8 @@ html, body {
 /* Cash Amount Strip */
 .cash-strip {
   background-color: var(--charcoal);
-  border-radius: var(--radius-md);
-  padding: 14px 18px;
+  border-radius: var(--radius-full);
+  padding: 12px 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -664,12 +802,12 @@ html, body {
   color: rgba(255, 255, 255, 0.75);
 }
 
-/* Buttons (Full-width native mobile CTA) */
+/* Full-Pill Mobile CTA Buttons with Arrow Circle */
 .btn-primary {
   width: 100%;
-  min-height: 50px;
-  padding: 12px 22px;
-  border-radius: var(--radius-md);
+  min-height: 52px;
+  padding: 8px 18px;
+  border-radius: var(--radius-full);
   background-color: var(--primary);
   color: #ffffff;
   border: none;
@@ -679,12 +817,34 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   cursor: pointer;
-  box-shadow: 0 4px 16px var(--primary-glow);
+  box-shadow: 0 6px 18px var(--primary-glow);
   transition: all 0.2s ease;
   text-decoration: none;
-  margin-top: 8px;
+  margin-top: 4px;
+  position: relative;
+}
+
+.btn-primary.has-arrow {
+  justify-content: space-between;
+  padding: 8px 18px 8px 10px;
+}
+
+.btn-arrow-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.22);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.btn-arrow-circle .material-symbols-outlined {
+  font-size: 19px;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -698,7 +858,7 @@ html, body {
 
 .btn-primary.btn-success-action:not(:disabled) {
   background-color: var(--success);
-  box-shadow: 0 4px 16px rgba(46, 125, 50, 0.28);
+  box-shadow: 0 6px 18px rgba(46, 125, 50, 0.28);
 }
 
 .btn-primary.btn-success-action:hover:not(:disabled) {
@@ -714,11 +874,12 @@ html, body {
   transform: none;
 }
 
+.hero-dark-panel .btn-primary:disabled,
 [data-theme="dark"] .btn-primary:disabled,
 [data-theme="dark"] .btn-primary.btn-success-action:disabled {
-  background-color: #26221e;
-  color: #6e6761;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background-color: #2b2723;
+  color: #7c756d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: none;
 }
 
@@ -726,7 +887,7 @@ html, body {
   width: 100%;
   min-height: 46px;
   padding: 10px 18px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background-color: #c62828;
   color: #ffffff;
   border: none;
@@ -751,9 +912,9 @@ html, body {
 .btn-secondary {
   width: fit-content;
   max-width: 100%;
-  min-height: 44px;
+  min-height: 46px;
   padding: 9px 22px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background-color: var(--surface-card);
   color: var(--text-primary);
   border: 1.5px solid var(--border);
@@ -786,7 +947,7 @@ html, body {
   width: 100%;
   background-color: var(--surface-muted);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -796,8 +957,19 @@ html, body {
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  padding: 10px 16px;
+  padding: 11px 16px;
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.hero-dark-panel .card-link-btn {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.hero-dark-panel .card-link-btn:hover {
+  background-color: rgba(255, 255, 255, 0.18);
+  color: var(--price-gold);
 }
 
 .card-link-btn:hover {
@@ -907,15 +1079,15 @@ html, body {
   color: var(--text-primary);
 }
 
-/* Trip Route / Minimal Leaflet Map View */
+/* Trip Route / Split Map + Curved Charcoal Sheet */
 .map-box {
   width: 100%;
-  height: 290px;
-  border-radius: var(--radius-lg);
+  height: 310px;
+  border-radius: 28px;
   overflow: hidden;
   background-color: var(--surface-muted);
   position: relative;
-  margin-bottom: 16px;
+  margin-bottom: 0;
   box-shadow: var(--shadow-card);
   border: 1px solid var(--border);
 }
@@ -926,18 +1098,36 @@ html, body {
   z-index: 1;
 }
 
-.map-fab-recenter {
+.map-floating-card {
   position: absolute;
   top: 12px;
   left: 12px;
+  right: 12px;
   z-index: 500;
+  background-color: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 12px 16px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.map-floating-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.map-fab-recenter {
   width: 38px;
   height: 38px;
   border-radius: var(--radius-full);
-  background-color: var(--surface-card);
+  background-color: var(--surface-muted);
   color: var(--text-primary);
   border: 1px solid var(--border);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -953,7 +1143,8 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 7px 12px;
+  height: 38px;
+  padding: 0 14px;
   border-radius: var(--radius-full);
   background-color: var(--primary);
   color: #ffffff;
@@ -967,6 +1158,53 @@ html, body {
 
 .map-gmaps-btn:active {
   transform: scale(0.96);
+}
+
+.trip-dark-sheet {
+  position: relative;
+  z-index: 550;
+  margin-top: -22px;
+  background-color: var(--charcoal);
+  color: #ffffff;
+  border-radius: 28px;
+  padding: 16px 18px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.trip-sheet-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 99px;
+  background-color: rgba(255, 255, 255, 0.22);
+  align-self: center;
+  margin-bottom: 2px;
+}
+
+.trip-dark-sheet .stops-card {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.09);
+  margin-bottom: 0;
+}
+
+.trip-dark-sheet .stops-card::before {
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.16) 0, rgba(255, 255, 255, 0.16) 4px, transparent 4px, transparent 8px);
+}
+
+.trip-dark-sheet .stop-title {
+  color: #ffffff;
+}
+
+.trip-dark-sheet .stop-sub {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.trip-dark-sheet .stop-row.next .stop-circle {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.7);
 }
 
 /* Custom Clean Map Pins */
@@ -2432,16 +2670,16 @@ html, body {
 .bottom-nav {
   pointer-events: auto;
   width: 100%;
-  max-width: 380px;
+  max-width: 376px;
   background-color: var(--bottom-nav-bg);
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(22px);
   border-radius: var(--radius-full);
-  padding: 6px;
+  padding: 5px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  box-shadow: var(--shadow-floating);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .nav-item {
@@ -2450,9 +2688,9 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 8px 4px;
+  padding: 7px 4px;
   border-radius: var(--radius-full);
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.62);
   cursor: pointer;
   border: none;
   background: none;
@@ -2641,110 +2879,46 @@ html, body {
 
 .splash-moto-stage {
   position: relative;
-  width: 220px;
-  height: 62px;
+  width: 180px;
+  height: 42px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
 }
 
 .splash-moto-svg {
-  width: 96px;
-  height: 56px;
+  width: 54px;
+  height: 34px;
   position: relative;
   z-index: 2;
-  margin-bottom: 4px;
-  animation: motoCruise 1.75s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+  margin-bottom: 2px;
+  animation: motoGlide 1.6s cubic-bezier(0.3, 0.5, 0.5, 1) forwards;
 }
 
-.moto-body {
-  animation: motoBounce 0.28s ease-in-out infinite alternate;
-}
-
-.moto-wheel {
-  animation: wheelSpin 0.42s linear infinite;
-}
-
-.moto-speed-line {
-  animation: speedDash 0.55s ease-in-out infinite;
-}
-
-.moto-speed-line.line-2 {
-  animation-delay: 0.16s;
-}
-
-.moto-speed-line.line-3 {
-  animation-delay: 0.32s;
-}
-
-.splash-road-surface {
+.splash-road-line {
   position: absolute;
-  bottom: 4px;
+  bottom: 2px;
   left: 0;
-  width: 200%;
-  height: 3px;
+  width: 100%;
+  height: 2px;
   border-radius: 99px;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--primary) 0 14px,
-    transparent 14px 26px
-  );
-  opacity: 0.35;
-  animation: roadScroll 0.5s linear infinite;
+  background-color: var(--splash-loader-track);
 }
 
-@keyframes motoCruise {
+@keyframes motoGlide {
   0% {
     transform: translateX(48px);
-    opacity: 0.2;
+    opacity: 0;
   }
   20% {
     opacity: 1;
   }
   100% {
-    transform: translateX(-44px);
+    transform: translateX(-48px);
     opacity: 1;
-  }
-}
-
-@keyframes motoBounce {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(-1.5px);
-  }
-}
-
-@keyframes wheelSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(-360deg);
-  }
-}
-
-@keyframes speedDash {
-  0%, 100% {
-    opacity: 0.25;
-    transform: translateX(0);
-  }
-  50% {
-    opacity: 0.95;
-    transform: translateX(5px);
-  }
-}
-
-@keyframes roadScroll {
-  from {
-    transform: translateX(-26px);
-  }
-  to {
-    transform: translateX(0);
   }
 }
 
@@ -2930,4 +3104,12 @@ html, body {
 .connected-delivery :is(.demo-only, .stats-grid, .profile-branch, .custody-card, #historyCountTag,
   .nav-item[data-view="trip"]) {
   display: none !important;
+}
+
+#connectedProfileForm, #connectedDestinationForm {
+  margin-top: 14px;
+}
+
+#connectedProfileForm > *, #connectedDestinationForm > * {
+  margin-bottom: 8px;
 }

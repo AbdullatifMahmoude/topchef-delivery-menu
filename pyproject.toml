@@ -6,6 +6,11 @@ dependencies = [
     "fastapi[standard]",
     "uvicorn",
     "httpx",
+    "sqlalchemy>=2.0,<3",
+    "psycopg[binary]>=3.2,<4",
+    "bcrypt>=4,<6",
+    "email-validator>=2,<3",
+    "pillow>=11.3,<13",
 ]
 
 [tool.fastapi]

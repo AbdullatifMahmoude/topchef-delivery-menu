@@ -233,7 +233,7 @@ function navigateTo(viewId) {
     bottomNav.style.display = isAuthView ? 'none' : 'flex';
   }
 
-  if (viewId === 'trip') {
+  if (viewId === 'trip' && !connected) {
     setTimeout(() => {
       initOrUpdateMap();
       if (deliveryMapInstance) deliveryMapInstance.invalidateSize();
@@ -352,6 +352,33 @@ function toggleBreak() {
   }
 }
 
+function renderStageProgress(activeStep = 3) {
+  const stages = ['جاهز', 'استلمت', 'في الطريق', 'سُلّم'];
+  const clamped = Math.max(1, Math.min(4, activeStep));
+  const fillWidths = { 1: '18%', 2: '44%', 3: '72%', 4: 'calc(100% - 8px)' };
+
+  const dots = stages.map((_, idx) => {
+    const stepNum = idx + 1;
+    const cls = stepNum < clamped ? 'done' : (stepNum === clamped ? 'current' : '');
+    return `<span class="stage-dot ${cls}"></span>`;
+  }).join('');
+
+  const labels = stages.map((label, idx) => {
+    const stepNum = idx + 1;
+    const cls = stepNum < clamped ? 'done' : (stepNum === clamped ? 'current' : '');
+    return `<span class="${cls}">${label}</span>`;
+  }).join('');
+
+  return `
+    <div class="stage-progress">
+      <div class="stage-track">
+        <div class="stage-fill" style="width: ${fillWidths[clamped]};"></div>
+        ${dots}
+      </div>
+      <div class="stage-labels">${labels}</div>
+    </div>`;
+}
+
 // ==========================================================================
 // Dynamic Renderers (Home, Trip, Order Details)
 // ==========================================================================
@@ -376,12 +403,12 @@ function renderHomeOrderCard() {
   const { totalAmount } = calcOrderTotals(order);
   const isCash = order.paymentMethod === 'cash';
 
-  const paymentStrip = isCash
+  const paymentRow = isCash
     ? `
-      <div class="cash-strip">
-        <div class="cash-strip-label">
+      <div class="hero-amount-row">
+        <div class="hero-amount-label">
           <span class="material-symbols-outlined text-[20px]" style="color: var(--price-gold);">payments</span>
-          <span>المطلوب كاش عند التسليم</span>
+          <span>المطلوب كاش</span>
         </div>
         <div class="cash-strip-amount">
           <span class="cash-strip-val">${formatNum(totalAmount)}</span>
@@ -389,9 +416,9 @@ function renderHomeOrderCard() {
         </div>
       </div>`
     : `
-      <div class="digital-paid-strip">
-        <span class="material-symbols-outlined text-[20px]">verified</span>
-        <span>الفلوس اتحولت • ${getPaymentLabel(order.paymentMethod)} — متحصّلش أي مبلغ</span>
+      <div class="hero-digital-pill">
+        <span class="material-symbols-outlined text-[19px]">verified</span>
+        <span>الفلوس اتحولت • ${getPaymentLabel(order.paymentMethod)}</span>
       </div>`;
 
   container.innerHTML = `
@@ -420,25 +447,24 @@ function renderHomeOrderCard() {
           <div class="customer-name">${order.customerName}</div>
         </div>
 
-        <a href="tel:${order.customerPhone}" class="call-btn">
-          <span class="material-symbols-outlined text-[16px]">call</span>
-          <span>اتصال</span>
+        <a href="tel:${order.customerPhone}" class="call-btn call-btn-circle" aria-label="اتصال" title="اتصال">
+          <span class="material-symbols-outlined text-[19px]">call</span>
         </a>
       </div>
 
-      ${paymentStrip}
-
-      <div class="btn-center-wrapper">
-        <button class="btn-primary" onclick="navigateTo('trip')">
-          <span class="material-symbols-outlined">navigation</span>
-          <span>فتح الملاحة والمسار</span>
+      <div class="hero-dark-panel">
+        ${renderStageProgress(3)}
+        ${paymentRow}
+        <button class="btn-primary has-arrow" onclick="navigateTo('trip')">
+          <span style="display: inline-flex; align-items: center; gap: 8px;">
+            <span class="material-symbols-outlined">navigation</span>
+            <span>فتح الملاحة والمسار</span>
+          </span>
+          <span class="btn-arrow-circle"><span class="material-symbols-outlined">chevron_left</span></span>
         </button>
-      </div>
-
-      <div style="text-align: center; margin-top: 8px;">
         <button class="card-link-btn" onclick="navigateTo('details')">
           <span class="material-symbols-outlined text-[16px]">receipt_long</span>
-          <span>عرض أصناف الطلب وتأكيد التسليم</span>
+          <span>أصناف الطلب وتأكيد التسليم</span>
         </button>
       </div>
     </div>
@@ -447,6 +473,7 @@ function renderHomeOrderCard() {
 
 function renderTripStops() {
   const stopTag = document.getElementById('tripStopTag');
+  const stageBar = document.getElementById('tripStageBar');
   const stopsList = document.getElementById('tripStopsList');
   const noteBox = document.getElementById('tripNoteBox');
   const arrivedWrap = document.getElementById('arrivedBtnWrapper');
@@ -456,6 +483,10 @@ function renderTripStops() {
     stopTag.textContent = current
       ? `المحطة ${formatNum(current.stopNumber)} من ${formatNum(current.totalStops)}`
       : 'لا توجد محطات نشطة';
+  }
+
+  if (stageBar) {
+    stageBar.innerHTML = current ? renderStageProgress(3) : '';
   }
 
   if (stopsList) {
@@ -624,7 +655,7 @@ function recenterDeliveryMap() {
   const order = getCurrentOrder();
   if (order && order.coords) {
     const bounds = L.latLngBounds([state.captain.branchCoords, state.captain.currentCoords, order.coords]);
-    deliveryMapInstance.fitBounds(bounds, { paddingTopLeft: [30, 30], paddingBottomRight: [30, 72] });
+    deliveryMapInstance.fitBounds(bounds, { paddingTopLeft: [30, 88], paddingBottomRight: [30, 44] });
   } else {
     deliveryMapInstance.setView(state.captain.branchCoords, 15);
   }
@@ -669,11 +700,13 @@ function renderOrderDetails() {
 
   const collectionBoxHtml = isCash
     ? `
-      <div class="cash-collection-box">
-        <div class="cash-collection-top">
+      <div class="hero-dark-panel" style="margin: 0 0 14px 0;">
+        ${renderStageProgress(3)}
+        <div class="hero-amount-row">
           <span style="font-size: 13px; font-weight: 700; color: rgba(255,255,255,0.85);">المطلوب نقداً</span>
-          <div class="cash-collection-amount">
-            ${formatNum(totalAmount)} <span style="font-size: 14px; font-weight: 700; color: rgba(255,255,255,0.7);">ج.م</span>
+          <div class="cash-strip-amount">
+            <span class="cash-strip-val">${formatNum(totalAmount)}</span>
+            <span class="cash-strip-currency">ج.م</span>
           </div>
         </div>
 
@@ -684,23 +717,46 @@ function renderOrderDetails() {
             <span class="material-symbols-outlined">check</span>
           </div>
         </label>
+
+        <button class="btn-primary btn-success-action has-arrow" id="completeDeliveryBtn" onclick="completeDelivery()" disabled>
+          <span style="display: inline-flex; align-items: center; gap: 8px;">
+            <span class="material-symbols-outlined">task_alt</span>
+            <span>تأكيد التسليم</span>
+          </span>
+          <span class="btn-arrow-circle"><span class="material-symbols-outlined">chevron_left</span></span>
+        </button>
+
+        <button class="btn-ghost-danger" onclick="openFailedDeliveryModal()">
+          <span>تعذّر التسليم</span>
+        </button>
       </div>`
     : `
-      <div class="digital-paid-box">
-        <span class="material-symbols-outlined">verified</span>
-        <div>
-          <div style="font-size: 14px; font-weight: 800; color: var(--info);">الفلوس اتحولت • ${getPaymentLabel(order.paymentMethod)}</div>
-          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">${formatNum(totalAmount)} ج.م — متحصّلش أي مبلغ</div>
+      <div class="hero-dark-panel" style="margin: 0 0 14px 0;">
+        ${renderStageProgress(3)}
+        <div class="hero-digital-pill">
+          <span class="material-symbols-outlined text-[20px]">verified</span>
+          <span>الفلوس اتحولت • ${getPaymentLabel(order.paymentMethod)} — ${formatNum(totalAmount)} ج.م</span>
         </div>
+
+        <button class="btn-primary btn-success-action has-arrow" id="completeDeliveryBtn" onclick="completeDelivery()">
+          <span style="display: inline-flex; align-items: center; gap: 8px;">
+            <span class="material-symbols-outlined">task_alt</span>
+            <span>تأكيد التسليم</span>
+          </span>
+          <span class="btn-arrow-circle"><span class="material-symbols-outlined">chevron_left</span></span>
+        </button>
+
+        <button class="btn-ghost-danger" onclick="openFailedDeliveryModal()">
+          <span>تعذّر التسليم</span>
+        </button>
       </div>`;
 
   container.innerHTML = `
     <div class="details-customer-card">
       <div class="customer-header-row">
         <div class="customer-name" style="font-size: 15px;">${order.customerName}</div>
-        <a href="tel:${order.customerPhone}" class="call-btn">
-          <span class="material-symbols-outlined text-[16px]">call</span>
-          <span>اتصال</span>
+        <a href="tel:${order.customerPhone}" class="call-btn call-btn-circle" aria-label="اتصال" title="اتصال">
+          <span class="material-symbols-outlined text-[19px]">call</span>
         </a>
       </div>
 
@@ -741,17 +797,6 @@ function renderOrderDetails() {
     </div>
 
     ${collectionBoxHtml}
-
-    <div class="btn-center-wrapper" style="flex-direction: column; gap: 4px;">
-      <button class="btn-primary btn-success-action" id="completeDeliveryBtn" onclick="completeDelivery()" ${isCash ? 'disabled' : ''}>
-        <span class="material-symbols-outlined">task_alt</span>
-        <span>تأكيد التسليم وإنهاء المحطة</span>
-      </button>
-
-      <button class="btn-ghost-danger" onclick="openFailedDeliveryModal()">
-        <span>تعذّر التسليم</span>
-      </button>
-    </div>
   `;
 
   if (isCash) {

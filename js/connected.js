@@ -1,3 +1,4 @@
+import { connectNavigation } from './navigation.js';
 import { connectRegistration } from './registration.js';
 import { connectRemittances } from './remittances.js';
 
@@ -21,6 +22,23 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
 
+async function prepareAvatar(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    const size = Math.min(image.naturalWidth, image.naturalHeight);
+    canvas.width = canvas.height = 320;
+    canvas.getContext('2d').drawImage(image, (image.naturalWidth - size) / 2,
+      (image.naturalHeight - size) / 2, size, size, 0, 0, 320, 320);
+    return canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 class ApiError extends Error {
   constructor(status) {
     super(`Delivery API error ${status}`);
@@ -42,6 +60,21 @@ export function connectCaptainApp({ navigate, notify }) {
   let busy = false;
   let availabilityBusy = false;
   let availabilityRequest = null;
+  const avatarFallback = document.querySelector('.avatar-img').src;
+  const navigation = connectNavigation({
+    notify,
+    async saveDestination(order, [latitude, longitude]) {
+      const credential = token;
+      try {
+        return await request(`/orders/${encodeURIComponent(order.order_id)}/destination`, {
+          method: 'PUT', credential, body: { attempt: order.attempt ?? 1, latitude, longitude },
+        });
+      } catch (error) {
+        showError(error, credential);
+        return null;
+      }
+    }
+  });
   const remittances = connectRemittances({
     request, notify, showError, currentToken: () => token,
     isVisible: () => Boolean(profile && view === 'finances' && !document.hidden)
@@ -73,6 +106,7 @@ export function connectCaptainApp({ navigate, notify }) {
     ++historyVersion;
     sessionStorage.removeItem(SESSION_KEY);
     remittances.reset();
+    setAvatar(null);
     for (const id of ['homeOrderCard', 'orderDetailsContainer', 'historyItemsList']) el(id).replaceChildren();
     el('detailsOrderTag').textContent = '';
     navigate('auth');
@@ -91,8 +125,9 @@ export function connectCaptainApp({ navigate, notify }) {
   }
 
   function renderProfile() {
-    const name = profile.name || profile.username;
+    const name = profile.captain_profile?.display_name || profile.name || profile.username;
     for (const item of document.querySelectorAll('.captain-name, .profile-name')) item.textContent = name;
+    setAvatar(profile.captain_profile?.photo);
     el('captainStatusLabel').textContent = availabilityLabels[profile.availability] || availabilityLabels.offline;
     const button = el('breakToggleBtn');
     button.disabled = availabilityBusy;
@@ -103,16 +138,83 @@ export function connectCaptainApp({ navigate, notify }) {
     for (const id of ['statusDot', 'statusPillDot']) el(id).classList.toggle('break', profile.availability !== 'online');
   }
 
+  function setAvatar(photo) {
+    const source = photo ? `data:image/jpeg;base64,${photo}` : avatarFallback;
+    for (const image of document.querySelectorAll('.avatar-img')) if (image.src !== source) image.src = source;
+  }
+
+  function fillProfileForm() {
+    const data = profile.captain_profile;
+    el('connectedProfileForm').hidden = !data;
+    el('connectedProfileName').value = data?.display_name || '';
+    el('connectedProfileVehicle').value = data?.vehicle || '';
+    el('connectedProfilePhoto').value = '';
+    el('connectedRemovePhoto').hidden = !data?.photo;
+  }
+
+  async function saveProfile(removePhoto = false) {
+    const form = el('connectedProfileForm');
+    const button = form.querySelector('[type="submit"]');
+    const remove = el('connectedRemovePhoto');
+    if (button.disabled || !profile?.captain_profile) return;
+    const credential = token;
+    button.disabled = remove.disabled = true;
+    const file = el('connectedProfilePhoto').files[0];
+    const body = { display_name: el('connectedProfileName').value.trim(), vehicle: el('connectedProfileVehicle').value.trim() };
+    try {
+      if (removePhoto) body.photo = null;
+      else if (file) body.photo = await prepareAvatar(file);
+      const saved = await request('/me/profile', { method: 'PUT', body, credential });
+      if (credential !== token || !profile) return;
+      profile.captain_profile = saved;
+      renderProfile();
+      fillProfileForm();
+      notify('اتحفظ بروفايل الكابتن', 'success');
+    } catch (error) {
+      if (credential === token && (error.status === 422 || !error.status)) notify('راجع البيانات ونوع الصورة', 'error');
+      else showError(error, credential);
+    } finally {
+      button.disabled = remove.disabled = false;
+    }
+  }
+
+  function stageBar(status) {
+    const activeStep = status === 'ready' ? 1 : (status === 'out_for_delivery' ? 3 : 4);
+    const stages = ['جاهز', 'استلمت', 'في الطريق', 'سُلّم'];
+    const widths = { 1: '18%', 2: '44%', 3: '72%', 4: 'calc(100% - 8px)' };
+    const dots = stages.map((_, i) => {
+      const n = i + 1;
+      const cls = n < activeStep ? 'done' : (n === activeStep ? 'current' : '');
+      return `<span class="stage-dot ${cls}"></span>`;
+    }).join('');
+    const labels = stages.map((t, i) => {
+      const n = i + 1;
+      const cls = n < activeStep ? 'done' : (n === activeStep ? 'current' : '');
+      return `<span class="${cls}">${t}</span>`;
+    }).join('');
+    return `<div class="stage-progress"><div class="stage-track"><div class="stage-fill" style="width:${widths[activeStep]};"></div>${dots}</div><div class="stage-labels">${labels}</div></div>`;
+  }
+
   function renderOrders(message = '') {
     el('homeOrderCard').innerHTML = orders.length ? orders.map(order => `
-      <article class="delivery-hero-card" style="margin-bottom: 12px;">
-        <div class="card-top-bar"><span class="stop-pill"><span class="dot"></span>${statusLabels[order.status]}</span>
-          <span>طلب ${escape(order.order_number || order.order_id)}</span></div>
+      <article class="delivery-hero-card" style="margin-bottom: 14px;">
+        <div class="card-top-bar">
+          <span class="stop-pill"><span class="dot"></span>${statusLabels[order.status]}</span>
+          <span class="dest-subtitle">طلب ${escape(order.order_number || order.order_id)}</span>
+        </div>
         <h2 class="dest-title">${escape(order.customer_name || 'عميل')}</h2>
-        <p class="dest-subtitle">${escape(order.customer_address || 'العنوان غير مسجّل')}</p>
-        <div class="cash-strip"><span>${payments[order.payment_method]}</span>
-          <strong>${formatMoney(order.amount_due_piastres)}</strong></div>
-        <button class="btn-primary" data-order="${escape(order.order_id)}">عرض الطلب</button>
+        <p class="dest-details">${escape(order.customer_address || 'العنوان غير مسجّل')}</p>
+        <div class="hero-dark-panel">
+          ${stageBar(order.status)}
+          <div class="hero-amount-row">
+            <span class="hero-amount-label">${payments[order.payment_method]}</span>
+            <span class="cash-strip-val" style="font-size: 20px;">${formatMoney(order.amount_due_piastres)}</span>
+          </div>
+          <button class="btn-primary has-arrow" data-order="${escape(order.order_id)}">
+            <span>عرض الطلب</span>
+            <span class="btn-arrow-circle"><span class="material-symbols-outlined">chevron_left</span></span>
+          </button>
+        </div>
       </article>
     `).join('') : `<div class="empty-state-box">${escape(message || 'مفيش طلبات مسندة ليك دلوقتي')}</div>`;
   }
@@ -151,8 +253,10 @@ export function connectCaptainApp({ navigate, notify }) {
     el('detailsOrderTag').textContent = `طلب ${order.order_number || order.order_id}`;
     el('orderDetailsContainer').innerHTML = `
       <div class="details-customer-card">
-        <div class="customer-header-row"><strong>${escape(order.customer_name || 'عميل')}</strong>
-          ${phone ? `<a class="call-btn" href="tel:${phone}">اتصال</a>` : ''}</div>
+        <div class="customer-header-row">
+          <strong style="font-size: 15px;">${escape(order.customer_name || 'عميل')}</strong>
+          ${phone ? `<a class="call-btn call-btn-circle" href="tel:${phone}" aria-label="اتصال" title="اتصال"><span class="material-symbols-outlined text-[19px]">call</span></a>` : ''}
+        </div>
         <p class="address-row">${escape(order.customer_address || 'العنوان غير مسجّل')}</p>
         ${order.notes ? `<p class="note-box">${escape(order.notes)}</p>` : ''}
       </div>
@@ -162,15 +266,22 @@ export function connectCaptainApp({ navigate, notify }) {
           <span>× ${Number(item.quantity)}</span></div>`).join('')}
         <div class="item-line"><span>${payments[order.payment_method]}</span><strong>${total}</strong></div>
       </div>
-      <div class="details-customer-card" role="status">${statusLabels[order.status]}</div>
       ${order.failure_reason ? `<p class="note-box">سبب التعذّر: ${escape(order.failure_reason)}</p>` : ''}
-      ${canDeliver && cash ? `<label class="cash-check-label"><input id="connectedCash" type="checkbox"> استلمت ${total} كاش</label>` : ''}
-      ${order.status === 'ready' ? '<button class="btn-primary" data-action="pickup">استلمت الأوردر</button>' : ''}
-      ${canDeliver ? `<button class="btn-primary btn-success-action" data-action="deliver" ${cash ? 'disabled' : ''}>تم التسليم</button>` : ''}
-      ${canDeliver ? `<details class="details-customer-card"><summary>تعذّر التسليم</summary>
-        <label for="connectedFailureReason">سبب التعذّر</label>
-        <textarea id="connectedFailureReason" class="form-input" rows="3" maxlength="255" required></textarea>
-        <button class="btn-primary" data-action="fail">سجّل التعذّر</button>
+      <div class="hero-dark-panel" style="margin: 0 0 14px 0;">
+        ${stageBar(order.status)}
+        <div class="hero-amount-row" role="status">
+          <span class="hero-amount-label">${statusLabels[order.status]}</span>
+          <span class="cash-strip-val" style="font-size: 20px;">${total}</span>
+        </div>
+        ${canDeliver && cash ? `<label class="cash-check-label"><input id="connectedCash" type="checkbox"> استلمت ${total} كاش</label>` : ''}
+        ${order.status === 'ready' ? '<button class="btn-primary has-arrow" data-action="pickup"><span>استلمت الأوردر</span><span class="btn-arrow-circle"><span class="material-symbols-outlined">chevron_left</span></span></button>' : ''}
+        ${canDeliver ? `<button class="btn-primary btn-success-action has-arrow" data-action="deliver" ${cash ? 'disabled' : ''}><span>تم التسليم</span><span class="btn-arrow-circle"><span class="material-symbols-outlined">chevron_left</span></span></button>` : ''}
+      </div>
+      ${canDeliver ? '<button class="btn-secondary" type="button" data-open-navigation>افتح الخريطة</button>' : ''}
+      ${canDeliver ? `<details class="details-customer-card"><summary style="font-weight: 700; cursor: pointer;">تعذّر التسليم</summary>
+        <label for="connectedFailureReason" class="form-label">سبب التعذّر</label>
+        <textarea id="connectedFailureReason" class="form-input" style="height: auto; padding: 10px 14px;" rows="3" maxlength="255" required></textarea>
+        <button class="btn-ghost-danger" data-action="fail">سجّل التعذّر</button>
       </details>` : ''}
     `;
   }
@@ -352,11 +463,22 @@ export function connectCaptainApp({ navigate, notify }) {
     document.body.classList.add('connected-delivery');
     registration.boot();
     remittances.boot();
+    navigation.boot();
+    el('connectedTripBack').addEventListener('click', () => navigate('details'));
+    el('connectedProfileForm').addEventListener('submit', event => {
+      event.preventDefault();
+      saveProfile();
+    });
+    el('connectedRemovePhoto').addEventListener('click', () => saveProfile(true));
     el('homeOrderCard').addEventListener('click', event => {
       const button = event.target.closest('[data-order]');
       if (button && !busy) openOrder(button.dataset.order);
     });
     el('orderDetailsContainer').addEventListener('click', event => {
+      if (event.target.closest('[data-open-navigation]')) {
+        if (!busy && selected?.order?.status === 'out_for_delivery') navigate('trip');
+        return;
+      }
       const button = event.target.closest('[data-action]');
       if (button && !button.disabled) action(button);
     });
@@ -407,10 +529,12 @@ export function connectCaptainApp({ navigate, notify }) {
 
   function nextView(target) {
     if (!profile) return registration.allows(target) ? target : 'auth';
+    if (target === 'trip') return selected?.order?.status === 'out_for_delivery' ? 'trip' : 'home';
     return ['home', 'details', 'history', 'profile', 'finances'].includes(target) ? target : 'home';
   }
 
   function onView(target) {
+    if (view === 'trip' && target !== 'trip') navigation.close();
     view = target;
     if (target === 'home') {
       selected = null;
@@ -418,6 +542,8 @@ export function connectCaptainApp({ navigate, notify }) {
       refreshOrders();
     } else if (target === 'history') loadHistory();
     else if (target === 'finances') remittances.refresh();
+    else if (target === 'profile') fillProfileForm();
+    else if (target === 'trip') navigation.open(selected.order);
   }
 
   return { boot, nextView, onView, login, logout, toggleAvailability, filterHistory: loadHistory, registration };

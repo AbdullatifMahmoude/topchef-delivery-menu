@@ -6,11 +6,13 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from .assignments import LocalAssignment, load_local_assignment
+from .captain_data import metadata
+from .registration import registration_engine
 from .store import connection, create_captain, database_path, initialize
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Provision local delivery development data")
+    parser = argparse.ArgumentParser(description="Manage delivery registration schema and local development data")
     commands = parser.add_subparsers(dest="command", required=True)
     add = commands.add_parser("add-captain")
     add.add_argument("username")
@@ -20,11 +22,22 @@ def main() -> None:
     assignment = commands.add_parser("load-assignment")
     assignment.add_argument("username")
     assignment.add_argument("file", type=Path)
+    commands.add_parser("migrate-registration", aliases=["migrate-delivery"],
+                        help="Initialize registration and captain tables in DELIVERY_DATABASE_URL")
     args = parser.parse_args()
     path = database_path()
 
     try:
-        if args.command == "add-captain":
+        if args.command in {"migrate-registration", "migrate-delivery"}:
+            engine = registration_engine()
+            if engine is None:
+                parser.error("DELIVERY_DATABASE_URL is required")
+            try:
+                with engine.begin() as connection_for_migration:
+                    metadata.create_all(connection_for_migration)
+            finally:
+                engine.dispose()
+        elif args.command == "add-captain":
             password = getpass.getpass("Local captain password: ")
             if not 12 <= len(password) <= 256:
                 parser.error("Password must have 12 to 256 characters")
